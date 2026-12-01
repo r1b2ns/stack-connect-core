@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use crate::auth::apple_session::session::{AppleSession, SessionBlob};
 use crate::auth::apple_session::AppleEndpoints;
+use crate::auth::es256::KeyScope;
 use crate::error::StackError;
 use crate::ports::{AccessTokenProvider, CredentialStore, DebugLogger, SessionStore};
 use crate::providers::{appstore, googleplay};
@@ -23,10 +24,14 @@ pub(crate) fn credential_schema(kind: ServiceKind) -> Vec<CredentialField> {
 }
 
 /// Reads the secrets for `(kind, account_id)` from the host store and builds the
-/// matching provider. Required keys are read in a fixed order and the first one
+/// matching provider. Keys are read in schema order and the first required one
 /// missing yields a deterministic [`StackError::InvalidCredentials`].
 ///
-/// App Store Connect defers parsing its key to the first request. Google Play
+/// App Store Connect: `issuerId` is optional. A missing, empty or
+/// whitespace-only issuer ID selects an individual API key (JWT with
+/// `sub = "user"` and no `iss`); any other value a team key (`iss` = the
+/// trimmed issuer ID). See [`KeyScope`]. `keyId` and `privateKeyP8` stay
+/// required, and the key itself is only parsed on the first request. Google Play
 /// also rejects blank fields and parses its key eagerly, so a malformed key is
 /// an `InvalidCredentials` here rather than an error on the first request.
 pub(crate) fn build(
@@ -37,13 +42,11 @@ pub(crate) fn build(
 ) -> Result<Box<dyn ProviderImpl>, StackError> {
     match kind {
         ServiceKind::AppStoreConnect => {
-            let issuer_id = require(store, account_id, appstore::KEY_ISSUER_ID)?;
-            let key_id = require(store, account_id, appstore::KEY_KEY_ID)?;
-            let private_key_p8 = require(store, account_id, appstore::KEY_PRIVATE_KEY_P8)?;
+            let key = read_app_store_key(store, account_id)?;
             Ok(Box::new(appstore::AppStoreProvider::new(
-                issuer_id,
-                key_id,
-                private_key_p8.into_bytes(),
+                key.scope,
+                key.key_id,
+                key.private_key_p8.into_bytes(),
                 debug_logger,
             )))
         }
@@ -139,14 +142,44 @@ pub(crate) fn build_with_apple_session_on(
     )))
 }
 
+/// An App Store Connect API key as stored by the host. Deliberately not `Debug`:
+/// it holds the `.p8`.
+struct AppStoreKey {
+    scope: KeyScope,
+    key_id: String,
+    private_key_p8: String,
+}
+
+/// Reads the App Store Connect API key in schema order (`issuerId`, `keyId`,
+/// `privateKeyP8`). The issuer ID is optional and only picks the
+/// [`KeyScope`]; the other two are required.
+///
+/// # Errors
+/// [`StackError::InvalidCredentials`] naming the first required key missing.
+fn read_app_store_key(
+    store: &Arc<dyn CredentialStore>,
+    account_id: &str,
+) -> Result<AppStoreKey, StackError> {
+    let issuer_id = optional(store, account_id, appstore::KEY_ISSUER_ID);
+    Ok(AppStoreKey {
+        scope: KeyScope::from_issuer_id(issuer_id.as_deref()),
+        key_id: require(store, account_id, appstore::KEY_KEY_ID)?,
+        private_key_p8: require(store, account_id, appstore::KEY_PRIVATE_KEY_P8)?,
+    })
+}
+
+/// Reads an optional secret: `None` when the host store has no value for `key`.
+fn optional(store: &Arc<dyn CredentialStore>, account_id: &str, key: &str) -> Option<String> {
+    store.secret(account_id.to_string(), key.to_string())
+}
+
 /// Reads a required secret or fails with a deterministic error naming the key.
 fn require(
     store: &Arc<dyn CredentialStore>,
     account_id: &str,
     key: &str,
 ) -> Result<String, StackError> {
-    store
-        .secret(account_id.to_string(), key.to_string())
+    optional(store, account_id, key)
         .ok_or_else(|| StackError::invalid_credentials(format!("missing credential: {key}")))
 }
 
@@ -376,21 +409,126 @@ mod tests {
     }
 
     #[test]
-    fn build_reads_issuer_id_first_and_fails_fast() {
+    fn build_reads_issuer_id_first_then_fails_on_the_missing_key_id() {
         // Keep a concrete handle to inspect recorded calls; pass a trait-object
         // clone to `build`. Both point at the same `RecordingStore`.
         let recording = Arc::new(RecordingStore::new());
         let store: Arc<dyn CredentialStore> = recording.clone();
 
+        // `issuerId` is optional (absent = individual key), so the first
+        // required key missing is `keyId`, and reading stops there.
         // Avoid `unwrap_err`: the Ok type `Box<dyn ProviderImpl>` is not `Debug`.
-        let result = build(ServiceKind::AppStoreConnect, "acct-1", &store, None);
-        assert!(matches!(result, Err(StackError::InvalidCredentials { .. })));
+        match build(ServiceKind::AppStoreConnect, "acct-1", &store, None) {
+            Err(StackError::InvalidCredentials { message }) => {
+                assert_eq!(message, "missing credential: keyId");
+            }
+            Err(other) => panic!("expected InvalidCredentials, got {other:?}"),
+            Ok(_) => panic!("expected InvalidCredentials, got a provider"),
+        }
 
         let calls = recording.calls.lock().unwrap();
         assert_eq!(
-            calls.first(),
-            Some(&("acct-1".to_string(), "issuerId".to_string()))
+            *calls,
+            vec![
+                ("acct-1".to_string(), "issuerId".to_string()),
+                ("acct-1".to_string(), "keyId".to_string()),
+            ]
         );
+    }
+
+    #[test]
+    fn build_app_store_connect_still_requires_key_id_and_private_key() {
+        for (missing, secrets) in [
+            (
+                "keyId",
+                vec![("issuerId", "issuer"), ("privateKeyP8", "p8")],
+            ),
+            (
+                "privateKeyP8",
+                vec![("issuerId", "issuer"), ("keyId", "kid")],
+            ),
+            ("keyId", vec![("privateKeyP8", "p8")]),
+            ("privateKeyP8", vec![("keyId", "kid")]),
+        ] {
+            let message = build_err(ServiceKind::AppStoreConnect, MapStore::new(&secrets));
+            assert_eq!(message, format!("missing credential: {missing}"));
+        }
+    }
+
+    /// The key scope `read_app_store_key` picks for `secrets` (which must hold
+    /// a `keyId` and `privateKeyP8`).
+    fn scope_for(secrets: &[(&str, &str)]) -> KeyScope {
+        let store: Arc<dyn CredentialStore> = MapStore::new(secrets);
+        match read_app_store_key(&store, "acct-1") {
+            Ok(key) => {
+                assert_eq!(
+                    (key.key_id.as_str(), key.private_key_p8.as_str()),
+                    ("kid", "p8")
+                );
+                key.scope
+            }
+            Err(err) => panic!("expected a key, got {err:?}"),
+        }
+    }
+
+    #[test]
+    fn missing_or_blank_issuer_id_selects_an_individual_key() {
+        assert_eq!(
+            scope_for(&[("keyId", "kid"), ("privateKeyP8", "p8")]),
+            KeyScope::Individual
+        );
+        for blank in ["", " ", " \n\t \r\n"] {
+            assert_eq!(
+                scope_for(&[
+                    ("issuerId", blank),
+                    ("keyId", "kid"),
+                    ("privateKeyP8", "p8")
+                ]),
+                KeyScope::Individual,
+                "{blank:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn issuer_id_selects_a_team_key_with_the_trimmed_issuer() {
+        for raw in [
+            "69a6de70-03db-47e3-e053-5b8c7c11a4d1",
+            "  69a6de70-03db-47e3-e053-5b8c7c11a4d1\n",
+        ] {
+            assert_eq!(
+                scope_for(&[("issuerId", raw), ("keyId", "kid"), ("privateKeyP8", "p8")]),
+                KeyScope::Team {
+                    issuer_id: "69a6de70-03db-47e3-e053-5b8c7c11a4d1".to_string()
+                },
+                "{raw:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn build_app_store_connect_accepts_a_missing_or_blank_issuer_id() {
+        // Individual API key: no issuer ID at all, or a blank one the host
+        // saved from an empty form field.
+        let stores = [
+            MapStore::new(&[("keyId", "kid"), ("privateKeyP8", "p8")]),
+            MapStore::new(&[("issuerId", ""), ("keyId", "kid"), ("privateKeyP8", "p8")]),
+            MapStore::new(&[
+                ("issuerId", " \n\t "),
+                ("keyId", "kid"),
+                ("privateKeyP8", "p8"),
+            ]),
+        ];
+        for store in stores {
+            let dyn_store: Arc<dyn CredentialStore> = store.clone();
+            let provider = match build(ServiceKind::AppStoreConnect, "acct-1", &dyn_store, None) {
+                Ok(provider) => provider,
+                Err(err) => panic!("expected a provider, got {err:?}"),
+            };
+            assert_eq!(provider.kind(), ServiceKind::AppStoreConnect);
+            // Still read in schema order.
+            assert_eq!(store.keys_read(), vec!["issuerId", "keyId", "privateKeyP8"]);
+        }
     }
 
     const PLAY_PKCS8_PEM: &str = include_str!("../../tests/fixtures/test_rsa_private_pkcs8.pem");

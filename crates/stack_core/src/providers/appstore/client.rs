@@ -8000,7 +8000,11 @@ mod tests {
 
     /// An API-key client whatever the environment says.
     fn api_key_client(base_url: String) -> AppStoreClient {
-        let auth = AppStoreAuthenticator::new("issuer".into(), "kid".into(), PRIVATE_P8.to_vec());
+        let auth = AppStoreAuthenticator::new(
+            crate::auth::es256::KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
         AppStoreClient::with_base_url(auth, base_url)
     }
 

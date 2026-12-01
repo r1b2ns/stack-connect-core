@@ -4,7 +4,7 @@ use async_trait::async_trait;
 
 use super::auth::SessionAuth;
 use super::client::AppStoreClient;
-use crate::auth::es256::AppStoreAuthenticator;
+use crate::auth::es256::{AppStoreAuthenticator, KeyScope};
 use crate::domain::{
     AccessibilityDeclarationInfo, AnalyticsReportData, AnalyticsReportInstancesPage,
     AnalyticsReportRequest, AnalyticsReportRequestsPage, AnalyticsReportSegmentsPage,
@@ -54,16 +54,17 @@ pub(crate) struct AppStoreProvider {
 }
 
 impl AppStoreProvider {
-    /// Builds the provider from the three required credentials. When
-    /// `debug_logger` is `Some`, the underlying [`AppStoreClient`] logs every
-    /// HTTP request/response through it (see [`crate::ports::DebugLogger`]).
+    /// Builds the provider from an API key: its [`KeyScope`] (team key with an
+    /// issuer ID, or individual key), Key ID and `.p8`. When `debug_logger` is
+    /// `Some`, the underlying [`AppStoreClient`] logs every HTTP
+    /// request/response through it (see [`crate::ports::DebugLogger`]).
     pub(crate) fn new(
-        issuer_id: String,
+        scope: KeyScope,
         key_id: String,
         private_key_p8: Vec<u8>,
         debug_logger: Option<Arc<dyn DebugLogger>>,
     ) -> Self {
-        let auth = AppStoreAuthenticator::new(issuer_id, key_id, private_key_p8);
+        let auth = AppStoreAuthenticator::new(scope, key_id, private_key_p8);
         Self {
             client: Arc::new(AppStoreClient::new(auth).with_debug_logger(debug_logger)),
         }
@@ -1392,7 +1393,7 @@ mod tests {
 
     fn provider() -> AppStoreProvider {
         AppStoreProvider::new(
-            "issuer".into(),
+            KeyScope::from_issuer_id(Some("issuer")),
             "kid".into(),
             include_bytes!("../../../tests/fixtures/test_ec_private.p8").to_vec(),
             None,
@@ -1605,7 +1606,11 @@ mod tests {
             .mount(&server)
             .await;
 
-        let auth = AppStoreAuthenticator::new("issuer".into(), "kid".into(), PRIVATE_P8.to_vec());
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
         let p = AppStoreProvider {
             client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
         };
@@ -1642,7 +1647,11 @@ mod tests {
             .mount(&server)
             .await;
 
-        let auth = AppStoreAuthenticator::new("issuer".into(), "kid".into(), PRIVATE_P8.to_vec());
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
         let icons = AppIcons::new(Box::new(AppStoreAppIcons {
             client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
         }));
@@ -1665,7 +1674,11 @@ mod tests {
             .mount(&server)
             .await;
 
-        let auth = AppStoreAuthenticator::new("issuer".into(), "kid".into(), PRIVATE_P8.to_vec());
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
         let icons = AppIcons::new(Box::new(AppStoreAppIcons {
             client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
         }));
