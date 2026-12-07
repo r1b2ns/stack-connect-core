@@ -23,6 +23,7 @@ use crate::service::capabilities::play_users::PlayUsers;
 use crate::service::capabilities::profiles::Profiles;
 use crate::service::capabilities::reviews::Reviews;
 use crate::service::capabilities::store_listings::StoreListings;
+use crate::service::capabilities::stores::{Stores, StoresImpl};
 use crate::service::capabilities::tracks::Tracks;
 use crate::service::capabilities::users::Users;
 use crate::service::kind::ServiceKind;
@@ -220,6 +221,13 @@ pub(crate) trait ProviderImpl: Send + Sync {
     fn play_users(&self) -> Option<Arc<PlayUsers>> {
         None
     }
+
+    /// The store's implementation of the Stores category facet, or `None` for
+    /// a provider that is not a store. Default `None` so providers opt in
+    /// explicitly.
+    fn stores(&self) -> Option<Box<dyn StoresImpl>> {
+        None
+    }
 }
 
 /// UniFFI-exported provider handle. A thin, binding-friendly wrapper around a
@@ -229,6 +237,9 @@ pub(crate) trait ProviderImpl: Send + Sync {
 #[derive(uniffi::Object)]
 pub struct Provider {
     inner: Box<dyn ProviderImpl>,
+    /// The host's id of the connected account, stamped into the records the
+    /// [`Stores`] facet returns.
+    account_id: String,
     /// Where this provider's HTTP exchanges are audited; bound onto every
     /// capability handle it hands out.
     audit: AuditBinding,
@@ -239,15 +250,20 @@ impl Provider {
     /// unaudited (the FRB facade and tests; the UniFFI facade uses
     /// [`Self::audited`]).
     #[cfg(any(test, feature = "frb"))]
-    pub(crate) fn new(inner: Box<dyn ProviderImpl>) -> Arc<Self> {
-        Self::audited(inner, None)
+    pub(crate) fn new(inner: Box<dyn ProviderImpl>, account_id: &str) -> Arc<Self> {
+        Self::audited(inner, account_id, None)
     }
 
     /// [`Self::new`], auditing every call of the provider and of the
     /// capability handles it returns into `target` (none for `None`).
-    pub(crate) fn audited(inner: Box<dyn ProviderImpl>, target: Option<AuditTarget>) -> Arc<Self> {
+    pub(crate) fn audited(
+        inner: Box<dyn ProviderImpl>,
+        account_id: &str,
+        target: Option<AuditTarget>,
+    ) -> Arc<Self> {
         Arc::new(Self {
             inner,
+            account_id: account_id.to_string(),
             audit: AuditBinding::new(target),
         })
     }
@@ -468,6 +484,18 @@ impl Provider {
         self.inner
             .play_users()
             .inspect(|handle| handle.bind_audit(self.audit.target()))
+    }
+
+    /// The Stores category facet: apps, releases, builds, team, tester groups
+    /// and listings in one shared shape for every store, stamped with this
+    /// provider's account id. `None` when the provider is not a store. The
+    /// per-store facets stay available for store-only sections and writes.
+    pub fn stores(&self) -> Option<Arc<Stores>> {
+        self.inner.stores().map(|inner| {
+            let handle = Stores::new(inner, self.account_id.clone());
+            handle.bind_audit(self.audit.target());
+            handle
+        })
     }
 }
 

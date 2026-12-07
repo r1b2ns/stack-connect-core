@@ -7,4 +7,5 @@ pub(crate) mod capabilities;
 pub(crate) mod kind;
 pub(crate) mod provider;
 pub(crate) mod registry;
+pub(crate) mod stores_sync;
 pub(crate) mod sync;

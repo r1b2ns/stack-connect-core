@@ -41,6 +41,22 @@ each as an `async` sub-object off `Provider`:
 | `Analytics` | analytics report requests (create + list), reports, instances and segments (download, gunzip, TSV parse) |
 | `AppIcons` | `fetch_icon_url(app_id)`: the latest build's `iconAssetToken` as a URL (the same lookup as `AppMetadata.fetch_icon_url`, which stays for existing callers); `None` without a build |
 
+**Stores category.** `Provider::stores()` returns a `Stores` facet that gives both
+stores one shared shape per capability: `apps()`, `releases(app)`, `builds(app)`,
+`team(developer_id)`, `tester_groups(app)` and `listings(app, release)` (plus
+`releases_and_tester_groups(app)`, one Play edit for both) return
+`StoreApp`, `StoreRelease`, `StoreBuild`, `TeamMember`, `TesterGroup` and
+`StoreListing`. Each record has an `origin` (account, `apple` | `googlePlay`, the
+store's own id), a `schema_version` and a typed `details` enum that keeps the raw
+store values. The mappers live in `providers/*/normalize.rs`. `SyncService` persists
+the records as the blob types `stores.app`, `stores.release`, `stores.build`,
+`stores.team_member`, `stores.tester_group` and `stores.listing`
+(`sync_store_*`, including `sync_store_releases_and_tester_groups`), and deletes
+this account's blobs of the synced type the store no longer returns (persist and
+prune of one type and scope run under one lock, so concurrent syncs cannot delete
+each other's fresh saves).
+The per-store facets and the legacy `"app"` blob are unchanged.
+
 A generic `SyncService` drives persistence over the host's `BlobStore`. The typed
 `StackError::PendingAgreements` surfaces App Store Connect 403 *pending agreements*
 across every capability call. The iOS app runs on this core **only** — the legacy
@@ -255,6 +271,7 @@ crates/stack_core/                    # the core crate
     audit/                            # network audit (NetworkAuditSink): task-local scope, entry recorder, credential hints
     logging/                          # host log sink (CoreLogger): levels, targets, redaction, HTTP line formats
     domain.rs                         # uniffi::Record value types (AppInfo, ...)
+    domain/stores.rs                  # shared Stores records (StoreApp, StoreRelease, ...) + blob type names
     error.rs                          # StackError (uniffi::Error)
     ports.rs                          # foreign traits: CredentialStore, BlobStore, DebugLogger, CoreLogger,
                                       #   AccessTokenProvider, SessionStore, NetworkAuditSink
@@ -265,12 +282,15 @@ crates/stack_core/                    # the core crate
       kind.rs                         # ServiceKind / CredentialField
       registry.rs                     # ServiceKind -> concrete plugin
       sync.rs                         # SyncService over BlobStore
+      stores_sync.rs                  # Stores blob writes + per-account stale pruning
       capabilities/                   # one module per capability (sub-object off Provider)
-    providers/appstore/               # the App Store Connect plugin: client, provider, auth (API key | web session)
+    providers/appstore/               # the App Store Connect plugin: client, provider, auth (API key | web session),
+                                      #   normalize + stores (Stores category)
     providers/googleplay/             # the Google Play plugin: client (transport + Reporting API), play_auth
                                       #   (service account | host token), reviews, edits (edit-session reads),
                                       #   releases, release_change + track_writes (release management), users,
-                                      #   store_page (icons from the public store page), error, timestamp, provider
+                                      #   store_page (icons from the public store page), error, timestamp, provider,
+                                      #   normalize + stores (Stores category)
     frb_api.rs / frb_generated.rs     # flutter_rust_bridge facade (feature = "frb")
     bin/uniffi-bindgen.rs             # embedded bindgen, pinned to the runtime version
     bin/apple_signin_probe.rs         # dev-only Apple ID sign-in CLI (feature = "apple-signin-probe")

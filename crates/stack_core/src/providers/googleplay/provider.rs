@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use super::client::GooglePlayClient;
 use super::play_auth::PlayAuth;
 use super::store_page::StorePageClient;
+use super::stores::GooglePlayStores;
 use super::PLAY_SCOPES;
 use crate::auth::host_token::HostTokenAuthenticator;
 use crate::auth::oauth_jwt::{ServiceAccountAuthenticator, ServiceAccountKey};
@@ -21,6 +22,7 @@ use crate::service::capabilities::app_icons::{AppIcons, AppIconsImpl};
 use crate::service::capabilities::play_users::{PlayUsers, PlayUsersImpl};
 use crate::service::capabilities::reviews::{Reviews, ReviewsImpl};
 use crate::service::capabilities::store_listings::{StoreListings, StoreListingsImpl};
+use crate::service::capabilities::stores::StoresImpl;
 use crate::service::capabilities::tracks::{Tracks, TracksImpl};
 use crate::service::kind::ServiceKind;
 use crate::service::provider::{Capability, ProviderImpl};
@@ -179,6 +181,10 @@ impl ProviderImpl for GooglePlayProvider {
         Some(Tracks::new(Box::new(GooglePlayTracks {
             client: Arc::clone(&self.client),
         })))
+    }
+
+    fn stores(&self) -> Option<Box<dyn StoresImpl>> {
+        Some(Box::new(GooglePlayStores::new(Arc::clone(&self.client))))
     }
 
     fn app_icons(&self) -> Option<Arc<AppIcons>> {
@@ -489,7 +495,7 @@ mod tests {
     #[test]
     fn provider_wrapper_exposes_the_same_handles() {
         // The same through the exported `Provider` the hosts hold.
-        let p = Provider::new(Box::new(provider()));
+        let p = Provider::new(Box::new(provider()), "acct");
         assert_eq!(p.kind(), ServiceKind::GooglePlay);
         assert_eq!(p.capabilities(), PLAY_CAPABILITIES.to_vec());
         assert!(p.reviews().is_some());
@@ -966,7 +972,7 @@ mod tests {
             client: Arc::new(client(&server)),
             store_page: Arc::new(store_page_client(&server)),
         };
-        let p = Provider::audited(Box::new(provider), Some(target));
+        let p = Provider::audited(Box::new(provider), "acct", Some(target));
         p.validate().await.unwrap();
         // A handle fetched from the provider audits into the same sink,
         // under its own operation name.
@@ -1023,7 +1029,75 @@ mod tests {
             client: Arc::new(client(&server)),
             store_page: Arc::new(store_page_client(&server)),
         };
-        Provider::new(Box::new(provider)).validate().await.unwrap();
+        Provider::new(Box::new(provider), "acct")
+            .validate()
+            .await
+            .unwrap();
         assert!(sink.entries().is_empty());
+    }
+    #[tokio::test]
+    async fn stores_facet_reads_through_the_real_client_and_is_audited() {
+        use crate::audit::testing::RecordingSink;
+        use crate::audit::NetworkAuditProvider;
+        use crate::domain::stores::{StorePlatform, StoreProvider};
+
+        let server = MockServer::start().await;
+        mount_token(&server, "tok-1", 1).await;
+        Mock::given(method("GET"))
+            .and(path("/v1beta1/apps:search"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "apps": [{
+                    "name": "apps/com.example.app",
+                    "packageName": "com.example.app",
+                    "displayName": "Example"
+                }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let sink = RecordingSink::new(false);
+        let target = sink.target(Some("acct-gp"), NetworkAuditProvider::GooglePlay);
+        let provider = GooglePlayProvider {
+            client: Arc::new(client(&server)),
+            store_page: Arc::new(store_page_client(&server)),
+        };
+        let p = Provider::audited(Box::new(provider), "acct-gp", Some(target));
+        let stores = p.stores().expect("Google Play is a store");
+        assert_eq!(stores.provider(), StoreProvider::GooglePlay);
+
+        let apps = stores.apps().await.unwrap();
+
+        assert_eq!(apps.len(), 1);
+        assert_eq!(apps[0].id, "acct-gp.com.example.app");
+        assert_eq!(apps[0].platforms, [StorePlatform::Android]);
+        let ops: Vec<_> = sink
+            .entries()
+            .iter()
+            .map(|e| (e.operation.clone(), e.parent_operation.clone()))
+            .collect();
+        assert_eq!(
+            ops,
+            [
+                (
+                    "google.oauth.token".to_string(),
+                    Some("stores.apps".to_string())
+                ),
+                ("stores.apps".to_string(), None),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn stores_team_without_developer_id_sends_nothing() {
+        let server = MockServer::start().await;
+        mount_token(&server, "tok-1", 0).await;
+        let provider = GooglePlayProvider {
+            client: Arc::new(client(&server)),
+            store_page: Arc::new(store_page_client(&server)),
+        };
+        let p = Provider::new(Box::new(provider), "acct");
+        let err = p.stores().unwrap().team(None).await.unwrap_err();
+        assert!(matches!(err, StackError::Http { status: 400, .. }));
     }
 }

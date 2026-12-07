@@ -53,6 +53,10 @@ use crate::apple_id::AppleIdSignIn;
 use crate::auth::apple_session::flow::{AppleCodeMethod, AppleSignInStep};
 use crate::auth::apple_session::session::AppleTeam;
 use crate::crypto::{self, CryptoError, ScexportPayload};
+use crate::domain::stores::{
+    StoreApp, StoreBuild, StoreCapability, StoreListing, StoreProvider, StoreRelease,
+    StoreReleasesAndTesterGroups, TeamMember, TesterGroup,
+};
 use crate::domain::{
     AccessibilityDeclarationInfo, AccountExport, AnalyticsReportData, AnalyticsReportInstancesPage,
     AnalyticsReportRequest, AnalyticsReportRequestsPage, AnalyticsReportSegmentsPage,
@@ -68,6 +72,7 @@ use crate::ports::{BlobStore, CredentialStore, DebugLogger, SessionStore};
 use crate::service::kind::{CredentialField, ServiceKind};
 use crate::service::provider::{Capability, Provider};
 use crate::service::registry;
+use crate::service::stores_sync;
 use crate::service::sync::SyncService;
 
 // ---------------------------------------------------------------------------
@@ -171,7 +176,7 @@ pub fn connect(
 
     let inner = registry::build(kind, &account_id, &store, core_logger)?;
     Ok(FrbProvider {
-        inner: Provider::new(inner),
+        inner: Provider::new(inner, &account_id),
         log_buffer,
         session_buffer: None,
     })
@@ -215,7 +220,7 @@ pub fn connect_with_apple_session(
     let store: Arc<dyn SessionStore> = sessions.clone();
     let inner = registry::build_with_apple_session(&account_id, team_id, store, core_logger)?;
     Ok(FrbProvider {
-        inner: Provider::new(inner),
+        inner: Provider::new(inner, &account_id),
         log_buffer,
         session_buffer: Some(sessions),
     })
@@ -754,6 +759,17 @@ impl FrbProvider {
     #[flutter_rust_bridge::frb(sync)]
     pub fn analytics(&self) -> Option<FrbAnalytics> {
         self.inner.analytics().map(|inner| FrbAnalytics {
+            inner,
+            log_buffer: self.log_buffer.clone(),
+        })
+    }
+
+    /// The Stores category facet (apps, releases, builds, team, tester groups
+    /// and listings in one shared shape for every store), or `None` when the
+    /// provider is not a store. Mirrors [`Provider::stores`].
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn stores(&self) -> Option<FrbStores> {
+        self.inner.stores().map(|inner| FrbStores {
             inner,
             log_buffer: self.log_buffer.clone(),
         })
@@ -2977,6 +2993,129 @@ impl FrbAnalytics {
     }
 }
 
+/// FRB-exposed Stores category facet: a thin opaque wrapper around the core
+/// `Arc<Stores>`. Reached via [`FrbProvider::stores`]; every method mirrors
+/// [`crate::service::capabilities::stores::Stores`] and returns the same shared
+/// records (FRB mirrors them into Dart classes).
+#[flutter_rust_bridge::frb(opaque)]
+pub struct FrbStores {
+    inner: Arc<crate::service::capabilities::stores::Stores>,
+    log_buffer: Option<Arc<LogBuffer>>,
+}
+
+impl FrbStores {
+    /// Which store the account is on.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn provider(&self) -> StoreProvider {
+        self.inner.provider()
+    }
+
+    /// What this store supports in the Stores category.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn capabilities(&self) -> Vec<StoreCapability> {
+        self.inner.capabilities()
+    }
+
+    /// The account id stamped into every record.
+    #[flutter_rust_bridge::frb(sync)]
+    pub fn account_id(&self) -> String {
+        self.inner.account_id()
+    }
+
+    /// Every app visible to the account.
+    ///
+    /// # Errors
+    /// As the core `Stores::apps`.
+    pub async fn apps(&self) -> Result<Vec<StoreApp>, StackError> {
+        let result = self.inner.apps().await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The releases of one app.
+    ///
+    /// # Errors
+    /// As the core `Stores::releases`.
+    pub async fn releases(&self, app_external_id: String) -> Result<Vec<StoreRelease>, StackError> {
+        let result = self.inner.releases(app_external_id).await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The builds of one app.
+    ///
+    /// # Errors
+    /// As the core `Stores::builds`.
+    pub async fn builds(&self, app_external_id: String) -> Result<Vec<StoreBuild>, StackError> {
+        let result = self.inner.builds(app_external_id).await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The users of the account; `developer_id` is the Google Play developer
+    /// account id (required there, ignored by App Store Connect).
+    ///
+    /// # Errors
+    /// As the core `Stores::team`.
+    pub async fn team(&self, developer_id: Option<String>) -> Result<Vec<TeamMember>, StackError> {
+        let result = self.inner.team(developer_id).await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The tester groups of one app.
+    ///
+    /// # Errors
+    /// As the core `Stores::tester_groups`.
+    pub async fn tester_groups(
+        &self,
+        app_external_id: String,
+    ) -> Result<Vec<TesterGroup>, StackError> {
+        let result = self.inner.tester_groups(app_external_id).await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The releases and the tester groups of one app in one call (Google
+    /// Play: one tracks read, one edit instead of two).
+    ///
+    /// # Errors
+    /// As the core `Stores::releases_and_tester_groups`.
+    pub async fn releases_and_tester_groups(
+        &self,
+        app_external_id: String,
+    ) -> Result<StoreReleasesAndTesterGroups, StackError> {
+        let result = self.inner.releases_and_tester_groups(app_external_id).await;
+        self.flush_logs().await;
+        result
+    }
+
+    /// The listings of one app (for App Store Connect, of
+    /// `release_external_id`, else of one version per platform: the newest
+    /// live one, else the newest).
+    ///
+    /// # Errors
+    /// As the core `Stores::listings`.
+    pub async fn listings(
+        &self,
+        app_external_id: String,
+        release_external_id: Option<String>,
+    ) -> Result<Vec<StoreListing>, StackError> {
+        let result = self
+            .inner
+            .listings(app_external_id, release_external_id)
+            .await;
+        self.flush_logs().await;
+        result
+    }
+
+    async fn flush_logs(&self) {
+        if let Some(buffer) = &self.log_buffer {
+            buffer.flush().await;
+        }
+    }
+}
+
 /// FRB-exposed sync-service handle. Mirrors the core
 /// [`crate::service::sync::SyncService`]; unlike the UniFFI version it takes the
 /// Dart blob persistence callback at [`Self::sync_apps`] time rather than up
@@ -3022,6 +3161,174 @@ impl FrbSyncService {
             persist(type_name, id, json).await;
         }
         Ok(apps)
+    }
+
+    /// Mirror of the core `SyncService::sync_store_apps`: syncs the shared
+    /// `stores.app` records. FRB cannot call Dart from the core's sync
+    /// `BlobStore`, so the Dart host passes `existing` (the JSON of every
+    /// `stores.app` blob it holds, any account; the core prunes only this
+    /// account's, and only blobs that are well-formed records of the synced
+    /// type: anything else in `existing` is ignored), and the core's saves
+    /// and stale deletes are replayed, in order, to `persist(typeName, id,
+    /// json)` and `remove(typeName, id)` once the core sync finishes, also
+    /// when it fails part-way.
+    ///
+    /// The replay runs after the core's per-(type, account, scope) lock is
+    /// released, so the Dart host must not run two syncs of the same type and
+    /// scope at once (or must apply their replays one after the other).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_apps`.
+    pub async fn sync_store_apps(
+        &self,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<StoreApp>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_apps().await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core `SyncService::sync_store_releases` (see
+    /// [`Self::sync_store_apps`] for `existing`, `persist` and `remove`).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_releases`.
+    pub async fn sync_store_releases(
+        &self,
+        app_external_ids: Vec<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<StoreRelease>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_releases(app_external_ids).await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core `SyncService::sync_store_builds` (see
+    /// [`Self::sync_store_apps`] for `existing`, `persist` and `remove`).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_builds`.
+    pub async fn sync_store_builds(
+        &self,
+        app_external_ids: Vec<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<StoreBuild>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_builds(app_external_ids).await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core `SyncService::sync_store_tester_groups` (see
+    /// [`Self::sync_store_apps`] for `existing`, `persist` and `remove`).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_tester_groups`.
+    pub async fn sync_store_tester_groups(
+        &self,
+        app_external_ids: Vec<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<TesterGroup>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_tester_groups(app_external_ids).await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core
+    /// `SyncService::sync_store_releases_and_tester_groups` (see
+    /// [`Self::sync_store_apps`] for `persist` and `remove`). `existing` holds
+    /// the `stores.release` AND `stores.tester_group` blobs the host has (any
+    /// account, mixed); each type's pruning only considers the blobs that are
+    /// records of that type.
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_releases_and_tester_groups`.
+    pub async fn sync_store_releases_and_tester_groups(
+        &self,
+        app_external_ids: Vec<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<StoreReleasesAndTesterGroups, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc
+            .sync_store_releases_and_tester_groups(app_external_ids)
+            .await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core `SyncService::sync_store_listings` (see
+    /// [`Self::sync_store_apps`] for `existing`, `persist` and `remove`).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_listings`.
+    pub async fn sync_store_listings(
+        &self,
+        app_external_ids: Vec<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<StoreListing>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_listings(app_external_ids).await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// Mirror of the core `SyncService::sync_store_team` (see
+    /// [`Self::sync_store_apps`] for `existing`, `persist` and `remove`).
+    ///
+    /// # Errors
+    /// As the core `SyncService::sync_store_team`.
+    pub async fn sync_store_team(
+        &self,
+        developer_id: Option<String>,
+        existing: Vec<String>,
+        persist: impl Fn(String, String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+        remove: impl Fn(String, String) -> DartFnFuture<()> + Send + Sync + 'static,
+    ) -> Result<Vec<TeamMember>, StackError> {
+        let (svc, store) = self.replay_service(existing);
+        let result = svc.sync_store_team(developer_id).await;
+        self.finish_replay(&store, &persist, &remove).await;
+        result
+    }
+
+    /// A core sync service over a [`ReplayBlobStore`] seeded with `existing`.
+    fn replay_service(&self, existing: Vec<String>) -> (Arc<SyncService>, Arc<ReplayBlobStore>) {
+        let store = Arc::new(ReplayBlobStore::new(existing));
+        let core: Arc<dyn BlobStore> = store.clone();
+        let svc = SyncService::new(self.provider.clone(), core, self.account_id.clone());
+        (svc, store)
+    }
+
+    /// Flushes the debug log, then replays the recorded writes to Dart.
+    async fn finish_replay(
+        &self,
+        store: &ReplayBlobStore,
+        persist: &(dyn Fn(String, String, String) -> DartFnFuture<()> + Send + Sync),
+        remove: &(dyn Fn(String, String) -> DartFnFuture<()> + Send + Sync),
+    ) {
+        if let Some(buffer) = &self.log_buffer {
+            buffer.flush().await;
+        }
+        for op in store.take() {
+            match op {
+                BlobOp::Save(type_name, id, json) => persist(type_name, id, json).await,
+                BlobOp::Delete(type_name, id) => remove(type_name, id).await,
+            }
+        }
     }
 }
 
@@ -3193,6 +3500,80 @@ impl BlobStore for BufferingBlobStore {
     }
 
     fn delete(&self, _type_name: String, _id: String) {}
+}
+
+/// One write the core made through a [`ReplayBlobStore`].
+#[flutter_rust_bridge::frb(ignore)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum BlobOp {
+    Save(String, String, String),
+    Delete(String, String),
+}
+
+/// [`BlobStore`] for the Stores sync: `fetch_all` answers with the blobs the
+/// Dart host passed in (`existing`), and every `save` / `delete` is recorded
+/// so the FRB layer can replay them, in order, to async Dart callbacks after
+/// the core sync (the core never calls Dart from a sync port). `fetch` is
+/// unused by the sync and answers from `existing` by id.
+///
+/// `#[frb(ignore)]`: an internal port adapter, never crosses the boundary.
+#[flutter_rust_bridge::frb(ignore)]
+struct ReplayBlobStore {
+    existing: Vec<String>,
+    ops: Mutex<Vec<BlobOp>>,
+}
+
+impl ReplayBlobStore {
+    fn new(existing: Vec<String>) -> Self {
+        Self {
+            existing,
+            ops: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Drains the recorded writes in order.
+    fn take(&self) -> Vec<BlobOp> {
+        std::mem::take(&mut *self.ops.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    fn push(&self, op: BlobOp) {
+        self.ops.lock().unwrap_or_else(|e| e.into_inner()).push(op);
+    }
+}
+
+impl BlobStore for ReplayBlobStore {
+    fn save(&self, type_name: String, id: String, json: String) {
+        self.push(BlobOp::Save(type_name, id, json));
+    }
+
+    fn fetch(&self, _type_name: String, id: String) -> Option<String> {
+        self.existing
+            .iter()
+            .find(|json| {
+                serde_json::from_str::<serde_json::Value>(json)
+                    .ok()
+                    .and_then(|v| v.get("id").and_then(|i| i.as_str().map(|i| i == id)))
+                    .unwrap_or(false)
+            })
+            .cloned()
+    }
+
+    /// The blobs of `existing` that are well-formed Stores records of
+    /// `type_name` (see [`stores_sync::is_record_of_type`]): the host may
+    /// pass every `stores.*` blob it has, of several types, and only the
+    /// synced type's records may become pruning candidates. Any other
+    /// `type_name` answers every blob, as before.
+    fn fetch_all(&self, type_name: String) -> Vec<String> {
+        self.existing
+            .iter()
+            .filter(|json| stores_sync::is_record_of_type(&type_name, json).unwrap_or(true))
+            .cloned()
+            .collect()
+    }
+
+    fn delete(&self, type_name: String, id: String) {
+        self.push(BlobOp::Delete(type_name, id));
+    }
 }
 
 #[cfg(test)]
@@ -3447,5 +3828,243 @@ mod tests {
             *pending,
             vec!["request 1".to_string(), "response 1".to_string()]
         );
+    }
+    #[test]
+    fn replay_blob_store_records_writes_in_order_and_serves_existing() {
+        let store = ReplayBlobStore::new(vec![r#"{"id":"a.1"}"#.to_string()]);
+        // Not a Stores app record: never served to the `stores.app` pruning.
+        assert!(store.fetch_all("stores.app".into()).is_empty());
+        // Other (non-Stores) types are served as passed.
+        assert_eq!(store.fetch_all("app".into()).len(), 1);
+        assert!(store.fetch("stores.app".into(), "a.1".into()).is_some());
+        assert!(store.fetch("stores.app".into(), "a.2".into()).is_none());
+        store.save("stores.app".into(), "a.2".into(), "{}".into());
+        store.delete("stores.app".into(), "a.1".into());
+        assert_eq!(
+            store.take(),
+            [
+                BlobOp::Save("stores.app".into(), "a.2".into(), "{}".into()),
+                BlobOp::Delete("stores.app".into(), "a.1".into()),
+            ]
+        );
+        assert!(store.take().is_empty());
+    }
+
+    mod stores_sync {
+        use async_trait::async_trait;
+
+        use super::*;
+        use crate::domain::stores::{StoreRecordOrigin, STORES_SCHEMA_VERSION};
+        use crate::service::capabilities::stores::StoresImpl;
+        use crate::service::provider::ProviderImpl;
+
+        fn app(account_id: &str, external_id: &str) -> StoreApp {
+            let origin = StoreRecordOrigin::new(account_id, StoreProvider::GooglePlay, external_id);
+            StoreApp {
+                id: origin.record_id(),
+                origin,
+                schema_version: STORES_SCHEMA_VERSION,
+                name: "App".into(),
+                identifier: external_id.into(),
+                platforms: vec![],
+                details: None,
+            }
+        }
+
+        struct OneAppStores;
+
+        #[async_trait]
+        impl StoresImpl for OneAppStores {
+            fn provider(&self) -> StoreProvider {
+                StoreProvider::GooglePlay
+            }
+            fn capabilities(&self) -> Vec<StoreCapability> {
+                vec![StoreCapability::Apps]
+            }
+            async fn apps(&self, account_id: &str) -> Result<Vec<StoreApp>, StackError> {
+                Ok(vec![app(account_id, "com.kept")])
+            }
+            async fn releases(&self, _: &str, _: &str) -> Result<Vec<StoreRelease>, StackError> {
+                Ok(vec![])
+            }
+            async fn builds(&self, _: &str, _: &str) -> Result<Vec<StoreBuild>, StackError> {
+                Ok(vec![])
+            }
+            async fn team(&self, _: &str, _: Option<&str>) -> Result<Vec<TeamMember>, StackError> {
+                Ok(vec![])
+            }
+            async fn tester_groups(
+                &self,
+                _: &str,
+                _: &str,
+            ) -> Result<Vec<TesterGroup>, StackError> {
+                Ok(vec![])
+            }
+            async fn listings(
+                &self,
+                _: &str,
+                _: &str,
+                _: Option<&str>,
+            ) -> Result<Vec<StoreListing>, StackError> {
+                Ok(vec![])
+            }
+        }
+
+        struct StoreOnlyProvider;
+
+        #[async_trait]
+        impl ProviderImpl for StoreOnlyProvider {
+            fn kind(&self) -> ServiceKind {
+                ServiceKind::GooglePlay
+            }
+            fn capabilities(&self) -> Vec<Capability> {
+                vec![]
+            }
+            async fn validate(&self) -> Result<(), StackError> {
+                Ok(())
+            }
+            async fn fetch_apps(&self) -> Result<Vec<AppInfo>, StackError> {
+                Ok(vec![])
+            }
+            fn stores(&self) -> Option<Box<dyn StoresImpl>> {
+                Some(Box::new(OneAppStores))
+            }
+        }
+
+        fn group(account_id: &str, external_id: &str) -> TesterGroup {
+            let origin = StoreRecordOrigin::new(account_id, StoreProvider::GooglePlay, external_id);
+            TesterGroup {
+                id: origin.record_id(),
+                origin,
+                schema_version: STORES_SCHEMA_VERSION,
+                app_external_id: "com.kept".into(),
+                name: "beta".into(),
+                level: crate::domain::stores::TestingLevel::Open,
+                tester_count: None,
+                public_link: None,
+                created_at: None,
+                details: None,
+            }
+        }
+
+        /// Finding: `ReplayBlobStore::fetch_all` ignored `type_name`, so Dart
+        /// passing every `stores.*` blob made blobs of other types pruning
+        /// candidates (the app pruning deleted a tester group of the account).
+        #[test]
+        fn replay_fetch_all_serves_only_records_of_the_asked_type() {
+            let app_json = serde_json::to_string(&app("acct", "com.a")).unwrap();
+            let group_json = serde_json::to_string(&group("acct", "com.kept/beta")).unwrap();
+            let store = ReplayBlobStore::new(vec![
+                app_json.clone(),
+                group_json.clone(),
+                "not json".into(),
+            ]);
+            assert_eq!(store.fetch_all("stores.app".into()), [app_json]);
+            assert_eq!(store.fetch_all("stores.tester_group".into()), [group_json]);
+            assert!(store.fetch_all("stores.release".into()).is_empty());
+        }
+
+        #[tokio::test]
+        async fn sync_store_apps_leaves_other_types_in_existing_alone() {
+            let provider = FrbProvider {
+                inner: Provider::new(Box::new(StoreOnlyProvider), "acct"),
+                log_buffer: None,
+                session_buffer: None,
+            };
+            let svc = make_sync_service(&provider, "acct".into());
+            let existing = vec![
+                serde_json::to_string(&group("acct", "com.kept/beta")).unwrap(),
+                serde_json::to_string(&app("acct", "com.stale")).unwrap(),
+            ];
+            let removes = Arc::new(Mutex::new(Vec::new()));
+            let sink = removes.clone();
+            svc.sync_store_apps(
+                existing,
+                |_, _, _| Box::pin(async {}),
+                move |t, id| {
+                    sink.lock().unwrap().push(format!("{t} {id}"));
+                    Box::pin(async {})
+                },
+            )
+            .await
+            .unwrap();
+            assert_eq!(*removes.lock().unwrap(), ["stores.app acct.com.stale"]);
+        }
+
+        /// The combined FRB sync takes one mixed `existing` and prunes each
+        /// type against its own records only.
+        #[tokio::test]
+        async fn sync_store_releases_and_tester_groups_prunes_each_type_alone() {
+            let provider = FrbProvider {
+                inner: Provider::new(Box::new(StoreOnlyProvider), "acct"),
+                log_buffer: None,
+                session_buffer: None,
+            };
+            let svc = make_sync_service(&provider, "acct".into());
+            let existing = vec![
+                serde_json::to_string(&group("acct", "com.kept/stale")).unwrap(),
+                serde_json::to_string(&app("acct", "com.kept")).unwrap(),
+            ];
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let sink = calls.clone();
+            let both = svc
+                .sync_store_releases_and_tester_groups(
+                    vec!["com.kept".into()],
+                    existing,
+                    |_, _, _| Box::pin(async {}),
+                    move |t, id| {
+                        sink.lock().unwrap().push(format!("remove {t} {id}"));
+                        Box::pin(async {})
+                    },
+                )
+                .await
+                .unwrap();
+            assert!(both.releases.is_empty() && both.tester_groups.is_empty());
+            assert_eq!(
+                *calls.lock().unwrap(),
+                ["remove stores.tester_group acct.com.kept/stale"]
+            );
+        }
+
+        #[tokio::test]
+        async fn sync_store_apps_replays_saves_and_scoped_deletes_to_dart() {
+            let provider = FrbProvider {
+                inner: Provider::new(Box::new(StoreOnlyProvider), "acct"),
+                log_buffer: None,
+                session_buffer: None,
+            };
+            assert_eq!(provider.stores().unwrap().account_id(), "acct");
+            let svc = make_sync_service(&provider, "acct".into());
+            let existing = vec![
+                serde_json::to_string(&app("acct", "com.stale")).unwrap(),
+                serde_json::to_string(&app("other", "com.stale")).unwrap(),
+            ];
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let (saves, removes) = (calls.clone(), calls.clone());
+
+            let apps = svc
+                .sync_store_apps(
+                    existing,
+                    move |t, id, _json| {
+                        saves.lock().unwrap().push(format!("save {t} {id}"));
+                        Box::pin(async {})
+                    },
+                    move |t, id| {
+                        removes.lock().unwrap().push(format!("remove {t} {id}"));
+                        Box::pin(async {})
+                    },
+                )
+                .await
+                .unwrap();
+
+            assert_eq!(apps.len(), 1);
+            assert_eq!(
+                *calls.lock().unwrap(),
+                [
+                    "save stores.app acct.com.kept",
+                    "remove stores.app acct.com.stale"
+                ]
+            );
+        }
     }
 }

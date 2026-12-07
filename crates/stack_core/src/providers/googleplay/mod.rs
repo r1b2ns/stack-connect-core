@@ -23,12 +23,14 @@
 mod client;
 mod edits;
 mod error;
+mod normalize;
 mod play_auth;
 mod provider;
 mod release_change;
 mod releases;
 mod reviews;
 mod store_page;
+mod stores;
 #[cfg(test)]
 mod test_support;
 mod timestamp;

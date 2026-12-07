@@ -68,7 +68,7 @@ pub fn connect(
         ServiceKind::GooglePlay => NetworkAuditProvider::GooglePlay,
     };
     let audit = AuditTarget::new(audit_sink, Some(&account_id), provider);
-    Ok(Provider::audited(inner, audit))
+    Ok(Provider::audited(inner, &account_id, audit))
 }
 
 /// Builds a connected [`Provider`] for an account added with the user's own
@@ -110,7 +110,7 @@ pub fn connect_with_access_token(
         Some(&account_id),
         NetworkAuditProvider::GooglePlay,
     );
-    Ok(Provider::audited(inner, audit))
+    Ok(Provider::audited(inner, &account_id, audit))
 }
 
 /// Builds a connected App Store Connect [`Provider`] for an account added with
@@ -166,7 +166,7 @@ pub fn connect_with_apple_session(
         Some(&account_id),
         NetworkAuditProvider::AppleWebSession,
     );
-    Ok(Provider::audited(inner, audit))
+    Ok(Provider::audited(inner, &account_id, audit))
 }
 
 /// Builds a [`SyncService`] that syncs `provider` into the host `store` for
