@@ -1512,6 +1512,55 @@ struct AppInfoResourceRelationships {
     age_rating_declaration: ToOneRelationship,
 }
 
+/// The light `appInfos` page the Stores listings read
+/// ([`AppStoreClient::fetch_app_info_listings`]): each app info's state and
+/// the ids of its localizations, which come in `included[]`.
+#[derive(Deserialize)]
+struct AppInfoListingsResponse {
+    #[serde(default)]
+    data: Vec<AppInfoListingResource>,
+    #[serde(default)]
+    included: Vec<AppInfoIncluded>,
+}
+
+#[derive(Deserialize)]
+struct AppInfoListingResource {
+    id: String,
+    #[serde(default)]
+    attributes: AppInfoListingAttributes,
+    #[serde(default)]
+    relationships: AppInfoListingRelationships,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct AppInfoListingAttributes {
+    #[serde(default)]
+    state: Option<String>,
+    #[serde(default)]
+    app_store_state: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct AppInfoListingRelationships {
+    #[serde(default)]
+    app_info_localizations: ToManyRelationship,
+}
+
+/// One app info of an app (an app has a live one and, while a new version is
+/// being prepared, an editable one) with its localizations: what the Stores
+/// listings need to pick the name / subtitle matching a version.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct AppInfoListing {
+    pub(crate) id: String,
+    /// ASC `state` (e.g. `READY_FOR_DISTRIBUTION`, `PREPARE_FOR_SUBMISSION`).
+    pub(crate) state: Option<String>,
+    /// ASC `appStoreState` (deprecated by Apple; e.g. `READY_FOR_SALE`).
+    pub(crate) app_store_state: Option<String>,
+    pub(crate) localizations: Vec<AppInfoLocalizationInfo>,
+}
+
 /// The heterogeneous `included[]` entries of an app-info document, dispatched by
 /// their JSON:API `type`. Only `appInfoLocalizations` and `ageRatingDeclarations`
 /// are read; unknown types (e.g. `appCategories`) deserialize to
@@ -6217,6 +6266,81 @@ impl AppStoreClient {
             localizations,
             age_rating,
         })
+    }
+
+    /// Every app info of `app_id` with its localizations, in ONE request and
+    /// without the category / age-rating includes [`Self::fetch_app_info`]
+    /// needs: the light read behind the Stores listings.
+    ///
+    /// `GET /v1/apps/{app_id}/appInfos?include=appInfoLocalizations&limit[appInfoLocalizations]=50`
+    /// (one page; an app has at most two app infos, live and editable). Each
+    /// localization is attached to the app info whose
+    /// `relationships.appInfoLocalizations.data` names it; a localization
+    /// named by none is attached to the only app info when there is one.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403,
+    /// [`StackError::Http`] on any other non-2xx response,
+    /// [`StackError::Decode`] on malformed JSON, or [`StackError::Network`] on
+    /// transport failure. An app without app infos is an empty list.
+    pub(crate) async fn fetch_app_info_listings(
+        &self,
+        app_id: &str,
+    ) -> Result<Vec<AppInfoListing>, StackError> {
+        let url = format!(
+            "{}/v1/apps/{app_id}/appInfos?include=appInfoLocalizations\
+             &limit[appInfoLocalizations]=50",
+            self.base_url
+        );
+        let body = self.get_page(&url).await?;
+        let page: AppInfoListingsResponse = serde_json::from_str(&body)
+            .map_err(|e| StackError::decode(format!("app infos response: {e}")))?;
+
+        let mut localizations: Vec<AppInfoLocalizationResource> = page
+            .included
+            .into_iter()
+            .filter_map(|resource| match resource {
+                AppInfoIncluded::AppInfoLocalizations(loc) => Some(loc),
+                _ => None,
+            })
+            .collect();
+        let only_one = page.data.len() == 1;
+        let mut infos: Vec<AppInfoListing> = page
+            .data
+            .into_iter()
+            .map(|info| {
+                let ids: Vec<&str> = info
+                    .relationships
+                    .app_info_localizations
+                    .data
+                    .iter()
+                    .map(|r| r.id.as_str())
+                    .collect();
+                let (mine, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut localizations)
+                    .into_iter()
+                    .partition(|loc| ids.contains(&loc.id.as_str()));
+                localizations = rest;
+                AppInfoListing {
+                    id: info.id,
+                    state: info.attributes.state,
+                    app_store_state: info.attributes.app_store_state,
+                    localizations: mine
+                        .iter()
+                        .map(AppInfoLocalizationResource::to_app_info_localization_info)
+                        .collect(),
+                }
+            })
+            .collect();
+        if only_one {
+            if let Some(info) = infos.first_mut() {
+                info.localizations.extend(
+                    localizations
+                        .iter()
+                        .map(AppInfoLocalizationResource::to_app_info_localization_info),
+                );
+            }
+        }
+        Ok(infos)
     }
 
     /// Lists the top-level App Store categories (iOS), each with its subcategory
@@ -13577,6 +13701,160 @@ mod tests {
             }
             other => panic!("expected PendingAgreements, got {other:?}"),
         }
+    }
+
+    /// The Stores listings read: ONE request, only the localizations
+    /// included, every app info kept with its state and its own
+    /// localizations (no `limit=1`, no second `/v1/apps/{id}` request; an
+    /// unmounted request fails the test).
+    #[tokio::test]
+    async fn fetch_app_info_listings_is_one_light_request() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1/appInfos"))
+            .and(query_param("include", "appInfoLocalizations"))
+            .and(query_param("limit[appInfoLocalizations]", "50"))
+            .and(wiremock::matchers::query_param_is_missing("limit"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [
+                    {
+                        "type": "appInfos",
+                        "id": "ai-live",
+                        "attributes": { "state": "READY_FOR_DISTRIBUTION", "appStoreState": "READY_FOR_SALE" },
+                        "relationships": { "appInfoLocalizations": { "data": [
+                            { "type": "appInfoLocalizations", "id": "l-live-en" }
+                        ] } }
+                    },
+                    {
+                        "type": "appInfos",
+                        "id": "ai-edit",
+                        "attributes": { "state": "PREPARE_FOR_SUBMISSION" },
+                        "relationships": { "appInfoLocalizations": { "data": [
+                            { "type": "appInfoLocalizations", "id": "l-edit-en" },
+                            { "type": "appInfoLocalizations", "id": "l-edit-de" }
+                        ] } }
+                    }
+                ],
+                "included": [
+                    { "type": "appInfoLocalizations", "id": "l-edit-de",
+                      "attributes": { "locale": "de-DE", "name": "Entwurf" } },
+                    { "type": "appInfoLocalizations", "id": "l-live-en",
+                      "attributes": { "locale": "en-US", "name": "Live", "subtitle": "Sub" } },
+                    { "type": "appInfoLocalizations", "id": "l-edit-en",
+                      "attributes": { "locale": "en-US", "name": "Draft" } }
+                ]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let infos = client(server.uri())
+            .fetch_app_info_listings("app-1")
+            .await
+            .unwrap();
+
+        let got: Vec<_> = infos
+            .iter()
+            .map(|i| {
+                (
+                    i.id.as_str(),
+                    i.state.as_deref(),
+                    i.app_store_state.as_deref(),
+                    i.localizations
+                        .iter()
+                        .map(|l| (l.locale.as_str(), l.name.as_deref()))
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            got,
+            [
+                (
+                    "ai-live",
+                    Some("READY_FOR_DISTRIBUTION"),
+                    Some("READY_FOR_SALE"),
+                    vec![("en-US", Some("Live"))]
+                ),
+                (
+                    "ai-edit",
+                    Some("PREPARE_FOR_SUBMISSION"),
+                    None,
+                    vec![("de-DE", Some("Entwurf")), ("en-US", Some("Draft"))]
+                ),
+            ]
+        );
+    }
+
+    /// A single app info without relationship linkage still gets every
+    /// included localization; no app info is an empty list, not an error.
+    #[tokio::test]
+    async fn fetch_app_info_listings_without_linkage_or_app_infos() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/one/appInfos"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{ "type": "appInfos", "id": "ai", "attributes": {} }],
+                "included": [{ "type": "appInfoLocalizations", "id": "l",
+                               "attributes": { "locale": "en-US" } }]
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/none/appInfos"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": [] })),
+            )
+            .mount(&server)
+            .await;
+
+        let client = client(server.uri());
+        let one = client.fetch_app_info_listings("one").await.unwrap();
+        assert_eq!(one.len(), 1);
+        assert_eq!(one[0].localizations.len(), 1);
+        assert!(client
+            .fetch_app_info_listings("none")
+            .await
+            .unwrap()
+            .is_empty());
+    }
+
+    /// Finding: the Stores facet followed every builds page although its docs
+    /// said one page of 50. Page 2 is mounted with `expect(0)`.
+    #[tokio::test]
+    async fn stores_builds_read_a_single_newest_first_page() {
+        use crate::providers::appstore::stores::AppStoreSource;
+
+        let server = MockServer::start().await;
+        let next = format!("{}/v1/builds?cursor=PAGE2", server.uri());
+        Mock::given(method("GET"))
+            .and(path("/v1/builds"))
+            .and(query_param("filter[app]", "APP1"))
+            .and(query_param("sort", "-uploadedDate"))
+            .and(query_param("limit", "50"))
+            .and(wiremock::matchers::query_param_is_missing("cursor"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{ "type": "builds", "id": "build-1", "attributes": { "version": "7" } }],
+                "links": { "next": next }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/builds"))
+            .and(query_param("cursor", "PAGE2"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{ "type": "builds", "id": "build-2", "attributes": {} }]
+            })))
+            .expect(0)
+            .mount(&server)
+            .await;
+
+        let builds = AppStoreSource::builds(&client(server.uri()), "APP1")
+            .await
+            .unwrap();
+        let ids: Vec<_> = builds.iter().map(|b| b.id.as_str()).collect();
+        assert_eq!(ids, ["build-1"]);
     }
 
     #[tokio::test]

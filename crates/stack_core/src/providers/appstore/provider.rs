@@ -4,6 +4,7 @@ use async_trait::async_trait;
 
 use super::auth::SessionAuth;
 use super::client::AppStoreClient;
+use super::stores::AppStoreStores;
 use crate::auth::es256::{AppStoreAuthenticator, KeyScope};
 use crate::domain::{
     AccessibilityDeclarationInfo, AnalyticsReportData, AnalyticsReportInstancesPage,
@@ -40,6 +41,7 @@ use crate::service::capabilities::certificates::{Certificates, CertificatesImpl}
 use crate::service::capabilities::devices::{Devices, DevicesImpl};
 use crate::service::capabilities::profiles::{Profiles, ProfilesImpl};
 use crate::service::capabilities::reviews::{Reviews, ReviewsImpl};
+use crate::service::capabilities::stores::StoresImpl;
 use crate::service::capabilities::users::{Users, UsersImpl};
 use crate::service::kind::ServiceKind;
 use crate::service::provider::{Capability, ProviderImpl};
@@ -200,6 +202,10 @@ impl ProviderImpl for AppStoreProvider {
         Some(Users::new(Box::new(AppStoreUsers {
             client: Arc::clone(&self.client),
         })))
+    }
+
+    fn stores(&self) -> Option<Box<dyn StoresImpl>> {
+        Some(Box::new(AppStoreStores::new(Arc::clone(&self.client))))
     }
 
     fn devices(&self) -> Option<Arc<Devices>> {
@@ -1687,5 +1693,58 @@ mod tests {
             matches!(err, StackError::PendingAgreements { .. }),
             "{err:?}"
         );
+    }
+    #[tokio::test]
+    async fn stores_releases_read_versions_and_the_live_phased_release() {
+        use crate::domain::stores::{ReleaseStatus, StoreProvider};
+        use crate::service::provider::Provider;
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1/appStoreVersions"))
+            .and(query_param("limit", "50"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [
+                    {"type": "appStoreVersions", "id": "v2", "attributes": {
+                        "platform": "IOS", "appStoreState": "WAITING_FOR_REVIEW",
+                        "versionString": "2.0"}},
+                    {"type": "appStoreVersions", "id": "v1", "attributes": {
+                        "platform": "IOS", "appStoreState": "READY_FOR_SALE",
+                        "versionString": "1.0"}}
+                ],
+                "links": {}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/appStoreVersions/v1/appStoreVersionPhasedRelease"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": {"type": "appStoreVersionPhasedReleases", "id": "pr", "attributes": {
+                    "phasedReleaseState": "ACTIVE", "currentDayNumber": 2}}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
+        let provider = AppStoreProvider {
+            client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
+        };
+        let p = Provider::new(Box::new(provider), "acct-asc");
+        let stores = p.stores().expect("App Store Connect is a store");
+        assert_eq!(stores.provider(), StoreProvider::Apple);
+
+        let releases = stores.releases("app-1".into()).await.unwrap();
+
+        assert_eq!(releases.len(), 2);
+        assert_eq!(releases[0].status, ReleaseStatus::InReview);
+        assert_eq!(releases[1].status, ReleaseStatus::RollingOut);
+        assert_eq!(releases[1].rollout.as_ref().unwrap().fraction, Some(0.02));
+        assert_eq!(releases[1].id, "acct-asc.v1");
     }
 }

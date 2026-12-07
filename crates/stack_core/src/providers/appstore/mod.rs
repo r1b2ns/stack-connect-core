@@ -7,7 +7,9 @@
 
 mod auth;
 mod client;
+mod normalize;
 mod provider;
+mod stores;
 
 use crate::service::kind::CredentialField;
 

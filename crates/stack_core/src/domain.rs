@@ -1,3 +1,5 @@
+pub(crate) mod stores;
+
 /// A decrypted (or to-be-encrypted) `.scexport` account export, in the shape the
 /// Dart host consumes. `credentials` is keyed by the host's *schema* keys — for
 /// App Store Connect that is `issuerId` / `keyId` / `privateKeyP8`, so the host

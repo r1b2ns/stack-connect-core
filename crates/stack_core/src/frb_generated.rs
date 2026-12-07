@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -686647155;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 894485482;
 
 // Section: executor
 
@@ -6461,6 +6461,53 @@ fn wire__crate__frb_api__FrbProvider_reviews_impl(
         },
     )
 }
+fn wire__crate__frb_api__FrbProvider_stores_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbProvider_stores",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbProvider>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Result::<_, ()>::Ok(crate::frb_api::FrbProvider::stores(&*api_that_guard))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__frb_api__FrbProvider_take_refreshed_session_impl(
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
     rust_vec_len_: i32,
@@ -6802,6 +6849,562 @@ fn wire__crate__frb_api__FrbReviews_reply_to_review_impl(
         },
     )
 }
+fn wire__crate__frb_api__FrbStores_account_id_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_account_id",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Result::<_, ()>::Ok(crate::frb_api::FrbStores::account_id(&*api_that_guard))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_apps_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_apps",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::apps(&*api_that_guard).await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_builds_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_builds",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::builds(
+                            &*api_that_guard,
+                            api_app_external_id,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_capabilities_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_capabilities",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Result::<_, ()>::Ok(crate::frb_api::FrbStores::capabilities(&*api_that_guard))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_listings_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_listings",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_id = <String>::sse_decode(&mut deserializer);
+            let api_release_external_id = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::listings(
+                            &*api_that_guard,
+                            api_app_external_id,
+                            api_release_external_id,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_provider_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_provider",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ =
+                    flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                        flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                            &api_that, 0, false,
+                        ),
+                    ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref()),
+                        _ => unreachable!(),
+                    }
+                }
+                let api_that_guard = api_that_guard.unwrap();
+                let output_ok =
+                    Result::<_, ()>::Ok(crate::frb_api::FrbStores::provider(&*api_that_guard))?;
+                Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_releases_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_releases",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::releases(
+                            &*api_that_guard,
+                            api_app_external_id,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_releases_and_tester_groups_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_releases_and_tester_groups",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::releases_and_tester_groups(
+                            &*api_that_guard,
+                            api_app_external_id,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_team_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_team",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_developer_id = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::frb_api::FrbStores::team(&*api_that_guard, api_developer_id)
+                                .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbStores_tester_groups_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbStores_tester_groups",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbStores::tester_groups(
+                            &*api_that_guard,
+                            api_app_external_id,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
 fn wire__crate__frb_api__FrbSyncService_sync_apps_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -6854,6 +7457,495 @@ fn wire__crate__frb_api__FrbSyncService_sync_apps_impl(
                         let output_ok = crate::frb_api::FrbSyncService::sync_apps(
                             &*api_that_guard,
                             api_persist,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_apps_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_apps",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_apps(
+                            &*api_that_guard,
+                            api_existing,
+                            api_persist,
+                            api_remove,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_builds_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_builds",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_builds(
+                            &*api_that_guard,
+                            api_app_external_ids,
+                            api_existing,
+                            api_persist,
+                            api_remove,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_listings_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_listings",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_listings(
+                            &*api_that_guard,
+                            api_app_external_ids,
+                            api_existing,
+                            api_persist,
+                            api_remove,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_releases_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_releases",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_releases(
+                            &*api_that_guard,
+                            api_app_external_ids,
+                            api_existing,
+                            api_persist,
+                            api_remove,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_releases_and_tester_groups_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_releases_and_tester_groups",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok =
+                            crate::frb_api::FrbSyncService::sync_store_releases_and_tester_groups(
+                                &*api_that_guard,
+                                api_app_external_ids,
+                                api_existing,
+                                api_persist,
+                                api_remove,
+                            )
+                            .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_team_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_team",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_developer_id = <Option<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_team(
+                            &*api_that_guard,
+                            api_developer_id,
+                            api_existing,
+                            api_persist,
+                            api_remove,
+                        )
+                        .await?;
+                        Ok(output_ok)
+                    })()
+                    .await,
+                )
+            }
+        },
+    )
+}
+fn wire__crate__frb_api__FrbSyncService_sync_store_tester_groups_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_async::<flutter_rust_bridge::for_generated::SseCodec, _, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "FrbSyncService_sync_store_tester_groups",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <RustOpaqueMoi<
+                flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>,
+            >>::sse_decode(&mut deserializer);
+            let api_app_external_ids = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_existing = <Vec<String>>::sse_decode(&mut deserializer);
+            let api_persist = decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            let api_remove = decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+                <flutter_rust_bridge::DartOpaque>::sse_decode(&mut deserializer),
+            );
+            deserializer.end();
+            move |context| async move {
+                transform_result_sse::<_, crate::error::StackError>(
+                    (move || async move {
+                        let mut api_that_guard = None;
+                        let decode_indices_ =
+                            flutter_rust_bridge::for_generated::lockable_compute_decode_order(
+                                vec![flutter_rust_bridge::for_generated::LockableOrderInfo::new(
+                                    &api_that, 0, false,
+                                )],
+                            );
+                        for i in decode_indices_ {
+                            match i {
+                                0 => {
+                                    api_that_guard =
+                                        Some(api_that.lockable_decode_async_ref().await)
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        let api_that_guard = api_that_guard.unwrap();
+                        let output_ok = crate::frb_api::FrbSyncService::sync_store_tester_groups(
+                            &*api_that_guard,
+                            api_app_external_ids,
+                            api_existing,
+                            api_persist,
+                            api_remove,
                         )
                         .await?;
                         Ok(output_ok)
@@ -7466,6 +8558,42 @@ fn decode_DartFn_Inputs_String_Output_unit_AnyhowException(
         ))
     }
 }
+fn decode_DartFn_Inputs_String_String_Output_unit_AnyhowException(
+    dart_opaque: flutter_rust_bridge::DartOpaque,
+) -> impl Fn(String, String) -> flutter_rust_bridge::DartFnFuture<()> {
+    use flutter_rust_bridge::IntoDart;
+
+    async fn body(dart_opaque: flutter_rust_bridge::DartOpaque, arg0: String, arg1: String) -> () {
+        let args = vec![
+            arg0.into_into_dart().into_dart(),
+            arg1.into_into_dart().into_dart(),
+        ];
+        let message = FLUTTER_RUST_BRIDGE_HANDLER
+            .dart_fn_invoke(dart_opaque, args)
+            .await;
+
+        let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+        let action = deserializer.cursor.read_u8().unwrap();
+        let ans = match action {
+            0 => std::result::Result::Ok(<()>::sse_decode(&mut deserializer)),
+            1 => std::result::Result::Err(
+                <flutter_rust_bridge::for_generated::anyhow::Error>::sse_decode(&mut deserializer),
+            ),
+            _ => unreachable!(),
+        };
+        deserializer.end();
+        let ans = ans.expect("Dart throws exception but Rust side assume it is not failable");
+        ans
+    }
+
+    move |arg0: String, arg1: String| {
+        flutter_rust_bridge::for_generated::convert_into_dart_fn_future(body(
+            dart_opaque.clone(),
+            arg0,
+            arg1,
+        ))
+    }
+}
 fn decode_DartFn_Inputs_String_String_String_Output_unit_AnyhowException(
     dart_opaque: flutter_rust_bridge::DartOpaque,
 ) -> impl Fn(String, String, String) -> flutter_rust_bridge::DartFnFuture<()> {
@@ -7556,6 +8684,9 @@ flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbReviews>
+);
+flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
+    flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>
 );
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
     flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>
@@ -7729,6 +8860,16 @@ impl SseDecode for FrbReviews {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <RustOpaqueMoi<
             flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbReviews>,
+        >>::sse_decode(deserializer);
+        return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
+    }
+}
+
+impl SseDecode for FrbStores {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <RustOpaqueMoi<
+            flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>,
         >>::sse_decode(deserializer);
         return flutter_rust_bridge::for_generated::rust_auto_opaque_decode_owned(inner);
     }
@@ -7930,6 +9071,16 @@ impl SseDecode
 
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbReviews>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <usize>::sse_decode(deserializer);
+        return decode_rust_opaque_moi(inner);
+    }
+}
+
+impl SseDecode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8184,6 +9335,27 @@ impl SseDecode for crate::domain::AnalyticsReportsPage {
             reports: var_reports,
             next_token: var_nextToken,
         };
+    }
+}
+
+impl SseDecode for crate::domain::stores::AppAccess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return crate::domain::stores::AppAccess::All;
+            }
+            1 => {
+                let mut var_appExternalIds = <Vec<String>>::sse_decode(deserializer);
+                return crate::domain::stores::AppAccess::Apps {
+                    app_external_ids: var_appExternalIds,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -8637,6 +9809,22 @@ impl SseDecode for crate::domain::BuildInfo {
     }
 }
 
+impl SseDecode for crate::domain::stores::BuildState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::BuildState::Processing,
+            1 => crate::domain::stores::BuildState::Valid,
+            2 => crate::domain::stores::BuildState::Invalid,
+            3 => crate::domain::stores::BuildState::Failed,
+            4 => crate::domain::stores::BuildState::Expired,
+            5 => crate::domain::stores::BuildState::Unknown,
+            _ => unreachable!("Invalid variant for BuildState: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::domain::BuildsPage {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8737,6 +9925,18 @@ impl SseDecode for crate::domain::CertificateInfo {
     }
 }
 
+impl SseDecode for crate::domain::CountryTargetingInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_countries = <Vec<String>>::sse_decode(deserializer);
+        let mut var_includeRestOfWorld = <bool>::sse_decode(deserializer);
+        return crate::domain::CountryTargetingInfo {
+            countries: var_countries,
+            include_rest_of_world: var_includeRestOfWorld,
+        };
+    }
+}
+
 impl SseDecode for crate::service::kind::CredentialField {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -8810,6 +10010,13 @@ impl SseDecode for crate::domain::DeviceInfo {
             status: var_status,
             added_date: var_addedDate,
         };
+    }
+}
+
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
     }
 }
 
@@ -9210,6 +10417,18 @@ impl SseDecode for Vec<Vec<String>> {
     }
 }
 
+impl SseDecode for Vec<crate::domain::PlayGrantInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::PlayGrantInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9286,6 +10505,102 @@ impl SseDecode for Vec<crate::service::kind::ServiceKind> {
     }
 }
 
+impl SseDecode for Vec<crate::domain::stores::StoreApp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StoreApp>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::StoreBuild> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StoreBuild>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::StoreCapability> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StoreCapability>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::StoreListing> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StoreListing>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::StorePlatform> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StorePlatform>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::StoreRelease> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::StoreRelease>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::TeamMember> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::TeamMember>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::domain::TeamMemberInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9293,6 +10608,32 @@ impl SseDecode for Vec<crate::domain::TeamMemberInfo> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::domain::TeamMemberInfo>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::TeamRole> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::TeamRole>::sse_decode(deserializer));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::domain::stores::TesterGroup> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::domain::stores::TesterGroup>::sse_decode(
+                deserializer,
+            ));
         }
         return ans_;
     }
@@ -9307,6 +10648,19 @@ impl SseDecode for Vec<crate::domain::UserInfo> {
             ans_.push(<crate::domain::UserInfo>::sse_decode(deserializer));
         }
         return ans_;
+    }
+}
+
+impl SseDecode for crate::domain::stores::MemberState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::MemberState::Active,
+            1 => crate::domain::stores::MemberState::Invited,
+            2 => crate::domain::stores::MemberState::Expired,
+            _ => unreachable!("Invalid variant for MemberState: {}", inner),
+        };
     }
 }
 
@@ -9475,6 +10829,17 @@ impl SseDecode for Option<FrbReviews> {
     }
 }
 
+impl SseDecode for Option<FrbStores> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<FrbStores>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<FrbUsers> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9534,6 +10899,30 @@ impl SseDecode for Option<crate::domain::BuildInfo> {
     }
 }
 
+impl SseDecode for Option<crate::domain::CountryTargetingInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::CountryTargetingInfo>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9572,6 +10961,119 @@ impl SseDecode for Option<crate::domain::ReviewResponse> {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<crate::domain::ReviewResponse>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::Rollout> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::Rollout>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::StoreAppDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::StoreAppDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::StoreBuildDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::StoreBuildDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::StoreListingDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::StoreListingDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::StorePlatform> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::StorePlatform>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::StoreReleaseDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::StoreReleaseDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::TeamMemberDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::TeamMemberDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::domain::stores::TesterGroupDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::domain::stores::TesterGroupDetails>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<u32>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -9618,6 +11120,18 @@ impl SseDecode for crate::domain::PhasedReleaseInfo {
     }
 }
 
+impl SseDecode for crate::domain::PlayGrantInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_packageName = <String>::sse_decode(deserializer);
+        let mut var_appLevelPermissions = <Vec<String>>::sse_decode(deserializer);
+        return crate::domain::PlayGrantInfo {
+            package_name: var_packageName,
+            app_level_permissions: var_appLevelPermissions,
+        };
+    }
+}
+
 impl SseDecode for crate::domain::ProvisioningProfileInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9655,6 +11169,50 @@ impl SseDecode for (String, String) {
     }
 }
 
+impl SseDecode for crate::domain::stores::ReleaseChannel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                return crate::domain::stores::ReleaseChannel::Production;
+            }
+            1 => {
+                let mut var_level = <crate::domain::stores::TestingLevel>::sse_decode(deserializer);
+                let mut var_name = <String>::sse_decode(deserializer);
+                return crate::domain::stores::ReleaseChannel::Testing {
+                    level: var_level,
+                    name: var_name,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::ReleaseStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::ReleaseStatus::Draft,
+            1 => crate::domain::stores::ReleaseStatus::ReadyToSubmit,
+            2 => crate::domain::stores::ReleaseStatus::InReview,
+            3 => crate::domain::stores::ReleaseStatus::Rejected,
+            4 => crate::domain::stores::ReleaseStatus::ApprovedNotLive,
+            5 => crate::domain::stores::ReleaseStatus::RollingOut,
+            6 => crate::domain::stores::ReleaseStatus::Halted,
+            7 => crate::domain::stores::ReleaseStatus::Live,
+            8 => crate::domain::stores::ReleaseStatus::Replaced,
+            9 => crate::domain::stores::ReleaseStatus::Removed,
+            10 => crate::domain::stores::ReleaseStatus::Unknown,
+            _ => unreachable!("Invalid variant for ReleaseStatus: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::domain::ReviewResponse {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9667,6 +11225,20 @@ impl SseDecode for crate::domain::ReviewResponse {
             body: var_body,
             state: var_state,
             last_modified_date: var_lastModifiedDate,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::Rollout {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_fraction = <Option<f64>>::sse_decode(deserializer);
+        let mut var_isPaused = <bool>::sse_decode(deserializer);
+        let mut var_phase = <Option<i32>>::sse_decode(deserializer);
+        return crate::domain::stores::Rollout {
+            fraction: var_fraction,
+            is_paused: var_isPaused,
+            phase: var_phase,
         };
     }
 }
@@ -9791,6 +11363,413 @@ impl SseDecode for crate::error::StackError {
     }
 }
 
+impl SseDecode for crate::domain::stores::StoreApp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_identifier = <String>::sse_decode(deserializer);
+        let mut var_platforms =
+            <Vec<crate::domain::stores::StorePlatform>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::StoreAppDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::StoreApp {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            name: var_name,
+            identifier: var_identifier,
+            platforms: var_platforms,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreAppDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_rawPlatform = <Option<String>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreAppDetails::AppStore {
+                    raw_platform: var_rawPlatform,
+                };
+            }
+            1 => {
+                let mut var_rawPlatform = <Option<String>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreAppDetails::GooglePlay {
+                    raw_platform: var_rawPlatform,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreBuild {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_appExternalId = <String>::sse_decode(deserializer);
+        let mut var_buildNumber = <String>::sse_decode(deserializer);
+        let mut var_versionName = <Option<String>>::sse_decode(deserializer);
+        let mut var_platform =
+            <Option<crate::domain::stores::StorePlatform>>::sse_decode(deserializer);
+        let mut var_uploadedAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_expiresAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_state = <crate::domain::stores::BuildState>::sse_decode(deserializer);
+        let mut var_iconUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::StoreBuildDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::StoreBuild {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            app_external_id: var_appExternalId,
+            build_number: var_buildNumber,
+            version_name: var_versionName,
+            platform: var_platform,
+            uploaded_at: var_uploadedAt,
+            expires_at: var_expiresAt,
+            state: var_state,
+            icon_url: var_iconUrl,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreBuildDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_rawProcessingState = <Option<String>>::sse_decode(deserializer);
+                let mut var_expired = <Option<bool>>::sse_decode(deserializer);
+                let mut var_minOsVersion = <Option<String>>::sse_decode(deserializer);
+                let mut var_externalBuildState = <Option<String>>::sse_decode(deserializer);
+                let mut var_internalBuildState = <Option<String>>::sse_decode(deserializer);
+                let mut var_betaReviewState = <Option<String>>::sse_decode(deserializer);
+                let mut var_buildAudienceType = <Option<String>>::sse_decode(deserializer);
+                let mut var_usesNonExemptEncryption = <Option<bool>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreBuildDetails::AppStore {
+                    raw_processing_state: var_rawProcessingState,
+                    expired: var_expired,
+                    min_os_version: var_minOsVersion,
+                    external_build_state: var_externalBuildState,
+                    internal_build_state: var_internalBuildState,
+                    beta_review_state: var_betaReviewState,
+                    build_audience_type: var_buildAudienceType,
+                    uses_non_exempt_encryption: var_usesNonExemptEncryption,
+                };
+            }
+            1 => {
+                let mut var_sha256 = <Option<String>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreBuildDetails::GooglePlay { sha256: var_sha256 };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreCapability {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::StoreCapability::Apps,
+            1 => crate::domain::stores::StoreCapability::Releases,
+            2 => crate::domain::stores::StoreCapability::Builds,
+            3 => crate::domain::stores::StoreCapability::Team,
+            4 => crate::domain::stores::StoreCapability::TesterGroups,
+            5 => crate::domain::stores::StoreCapability::Listings,
+            _ => unreachable!("Invalid variant for StoreCapability: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreListing {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_appExternalId = <String>::sse_decode(deserializer);
+        let mut var_releaseExternalId = <Option<String>>::sse_decode(deserializer);
+        let mut var_locale = <String>::sse_decode(deserializer);
+        let mut var_title = <Option<String>>::sse_decode(deserializer);
+        let mut var_subtitle = <Option<String>>::sse_decode(deserializer);
+        let mut var_description = <Option<String>>::sse_decode(deserializer);
+        let mut var_keywords = <Option<String>>::sse_decode(deserializer);
+        let mut var_whatsNew = <Option<String>>::sse_decode(deserializer);
+        let mut var_promotionalText = <Option<String>>::sse_decode(deserializer);
+        let mut var_marketingUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_supportUrl = <Option<String>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::StoreListingDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::StoreListing {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            app_external_id: var_appExternalId,
+            release_external_id: var_releaseExternalId,
+            locale: var_locale,
+            title: var_title,
+            subtitle: var_subtitle,
+            description: var_description,
+            keywords: var_keywords,
+            whats_new: var_whatsNew,
+            promotional_text: var_promotionalText,
+            marketing_url: var_marketingUrl,
+            support_url: var_supportUrl,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreListingDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_versionLocalizationId = <Option<String>>::sse_decode(deserializer);
+                let mut var_appInfoLocalizationId = <Option<String>>::sse_decode(deserializer);
+                let mut var_privacyPolicyUrl = <Option<String>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreListingDetails::AppStore {
+                    version_localization_id: var_versionLocalizationId,
+                    app_info_localization_id: var_appInfoLocalizationId,
+                    privacy_policy_url: var_privacyPolicyUrl,
+                };
+            }
+            1 => {
+                let mut var_videoUrl = <Option<String>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreListingDetails::GooglePlay {
+                    video_url: var_videoUrl,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::StorePlatform {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::StorePlatform::Ios,
+            1 => crate::domain::stores::StorePlatform::MacOs,
+            2 => crate::domain::stores::StorePlatform::TvOs,
+            3 => crate::domain::stores::StorePlatform::VisionOs,
+            4 => crate::domain::stores::StorePlatform::Android,
+            5 => crate::domain::stores::StorePlatform::WearOs,
+            6 => crate::domain::stores::StorePlatform::AndroidTv,
+            _ => unreachable!("Invalid variant for StorePlatform: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreProvider {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::StoreProvider::Apple,
+            1 => crate::domain::stores::StoreProvider::GooglePlay,
+            _ => unreachable!("Invalid variant for StoreProvider: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreRecordOrigin {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_accountId = <String>::sse_decode(deserializer);
+        let mut var_provider = <crate::domain::stores::StoreProvider>::sse_decode(deserializer);
+        let mut var_externalId = <String>::sse_decode(deserializer);
+        return crate::domain::stores::StoreRecordOrigin {
+            account_id: var_accountId,
+            provider: var_provider,
+            external_id: var_externalId,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreRelease {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_appExternalId = <String>::sse_decode(deserializer);
+        let mut var_versionName = <Option<String>>::sse_decode(deserializer);
+        let mut var_buildNumbers = <Vec<String>>::sse_decode(deserializer);
+        let mut var_channel = <crate::domain::stores::ReleaseChannel>::sse_decode(deserializer);
+        let mut var_status = <crate::domain::stores::ReleaseStatus>::sse_decode(deserializer);
+        let mut var_rollout = <Option<crate::domain::stores::Rollout>>::sse_decode(deserializer);
+        let mut var_releaseNotes =
+            <std::collections::HashMap<String, String>>::sse_decode(deserializer);
+        let mut var_platform =
+            <Option<crate::domain::stores::StorePlatform>>::sse_decode(deserializer);
+        let mut var_createdAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::StoreReleaseDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::StoreRelease {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            app_external_id: var_appExternalId,
+            version_name: var_versionName,
+            build_numbers: var_buildNumbers,
+            channel: var_channel,
+            status: var_status,
+            rollout: var_rollout,
+            release_notes: var_releaseNotes,
+            platform: var_platform,
+            created_at: var_createdAt,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreReleaseDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_rawState = <Option<String>>::sse_decode(deserializer);
+                let mut var_appVersionState = <Option<String>>::sse_decode(deserializer);
+                let mut var_copyright = <Option<String>>::sse_decode(deserializer);
+                let mut var_releaseType = <Option<String>>::sse_decode(deserializer);
+                let mut var_rawPlatform = <Option<String>>::sse_decode(deserializer);
+                let mut var_phasedReleaseId = <Option<String>>::sse_decode(deserializer);
+                let mut var_phasedReleaseState = <Option<String>>::sse_decode(deserializer);
+                let mut var_phasedReleaseStartDate = <Option<String>>::sse_decode(deserializer);
+                let mut var_phasedReleaseTotalPauseDuration =
+                    <Option<i32>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreReleaseDetails::AppStore {
+                    raw_state: var_rawState,
+                    app_version_state: var_appVersionState,
+                    copyright: var_copyright,
+                    release_type: var_releaseType,
+                    raw_platform: var_rawPlatform,
+                    phased_release_id: var_phasedReleaseId,
+                    phased_release_state: var_phasedReleaseState,
+                    phased_release_start_date: var_phasedReleaseStartDate,
+                    phased_release_total_pause_duration: var_phasedReleaseTotalPauseDuration,
+                };
+            }
+            1 => {
+                let mut var_track = <String>::sse_decode(deserializer);
+                let mut var_rawStatus = <Option<String>>::sse_decode(deserializer);
+                let mut var_rawLifecycleState = <Option<String>>::sse_decode(deserializer);
+                let mut var_inAppUpdatePriority = <Option<i32>>::sse_decode(deserializer);
+                let mut var_countryTargeting =
+                    <Option<crate::domain::CountryTargetingInfo>>::sse_decode(deserializer);
+                return crate::domain::stores::StoreReleaseDetails::GooglePlay {
+                    track: var_track,
+                    raw_status: var_rawStatus,
+                    raw_lifecycle_state: var_rawLifecycleState,
+                    in_app_update_priority: var_inAppUpdatePriority,
+                    country_targeting: var_countryTargeting,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::StoreReleasesAndTesterGroups {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_releases = <Vec<crate::domain::stores::StoreRelease>>::sse_decode(deserializer);
+        let mut var_testerGroups =
+            <Vec<crate::domain::stores::TesterGroup>>::sse_decode(deserializer);
+        return crate::domain::stores::StoreReleasesAndTesterGroups {
+            releases: var_releases,
+            tester_groups: var_testerGroups,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::TeamMember {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_email = <Option<String>>::sse_decode(deserializer);
+        let mut var_name = <Option<String>>::sse_decode(deserializer);
+        let mut var_roles = <Vec<crate::domain::stores::TeamRole>>::sse_decode(deserializer);
+        let mut var_appAccess = <crate::domain::stores::AppAccess>::sse_decode(deserializer);
+        let mut var_state = <crate::domain::stores::MemberState>::sse_decode(deserializer);
+        let mut var_expiresAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::TeamMemberDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::TeamMember {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            email: var_email,
+            name: var_name,
+            roles: var_roles,
+            app_access: var_appAccess,
+            state: var_state,
+            expires_at: var_expiresAt,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::TeamMemberDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_rawRoles = <Vec<String>>::sse_decode(deserializer);
+                let mut var_provisioningAllowed = <bool>::sse_decode(deserializer);
+                let mut var_isPending = <bool>::sse_decode(deserializer);
+                return crate::domain::stores::TeamMemberDetails::AppStore {
+                    raw_roles: var_rawRoles,
+                    provisioning_allowed: var_provisioningAllowed,
+                    is_pending: var_isPending,
+                };
+            }
+            1 => {
+                let mut var_rawAccessState = <Option<String>>::sse_decode(deserializer);
+                let mut var_developerAccountPermissions = <Vec<String>>::sse_decode(deserializer);
+                let mut var_grants = <Vec<crate::domain::PlayGrantInfo>>::sse_decode(deserializer);
+                let mut var_partial = <bool>::sse_decode(deserializer);
+                return crate::domain::stores::TeamMemberDetails::GooglePlay {
+                    raw_access_state: var_rawAccessState,
+                    developer_account_permissions: var_developerAccountPermissions,
+                    grants: var_grants,
+                    partial: var_partial,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseDecode for crate::domain::TeamMemberInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -9805,6 +11784,99 @@ impl SseDecode for crate::domain::TeamMemberInfo {
             last_name: var_lastName,
             username: var_username,
             roles: var_roles,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::TeamRole {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::TeamRole::AccountHolder,
+            1 => crate::domain::stores::TeamRole::Admin,
+            2 => crate::domain::stores::TeamRole::AppManager,
+            3 => crate::domain::stores::TeamRole::Developer,
+            4 => crate::domain::stores::TeamRole::Marketing,
+            5 => crate::domain::stores::TeamRole::Finance,
+            6 => crate::domain::stores::TeamRole::Sales,
+            7 => crate::domain::stores::TeamRole::Support,
+            8 => crate::domain::stores::TeamRole::Reports,
+            _ => unreachable!("Invalid variant for TeamRole: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::TesterGroup {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_origin = <crate::domain::stores::StoreRecordOrigin>::sse_decode(deserializer);
+        let mut var_schemaVersion = <u32>::sse_decode(deserializer);
+        let mut var_appExternalId = <String>::sse_decode(deserializer);
+        let mut var_name = <String>::sse_decode(deserializer);
+        let mut var_level = <crate::domain::stores::TestingLevel>::sse_decode(deserializer);
+        let mut var_testerCount = <Option<u32>>::sse_decode(deserializer);
+        let mut var_publicLink = <Option<String>>::sse_decode(deserializer);
+        let mut var_createdAt = <Option<String>>::sse_decode(deserializer);
+        let mut var_details =
+            <Option<crate::domain::stores::TesterGroupDetails>>::sse_decode(deserializer);
+        return crate::domain::stores::TesterGroup {
+            id: var_id,
+            origin: var_origin,
+            schema_version: var_schemaVersion,
+            app_external_id: var_appExternalId,
+            name: var_name,
+            level: var_level,
+            tester_count: var_testerCount,
+            public_link: var_publicLink,
+            created_at: var_createdAt,
+            details: var_details,
+        };
+    }
+}
+
+impl SseDecode for crate::domain::stores::TesterGroupDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut tag_ = <i32>::sse_decode(deserializer);
+        match tag_ {
+            0 => {
+                let mut var_isInternalGroup = <Option<bool>>::sse_decode(deserializer);
+                let mut var_hasAccessToAllBuilds = <Option<bool>>::sse_decode(deserializer);
+                let mut var_publicLinkEnabled = <Option<bool>>::sse_decode(deserializer);
+                let mut var_feedbackEnabled = <Option<bool>>::sse_decode(deserializer);
+                return crate::domain::stores::TesterGroupDetails::AppStore {
+                    is_internal_group: var_isInternalGroup,
+                    has_access_to_all_builds: var_hasAccessToAllBuilds,
+                    public_link_enabled: var_publicLinkEnabled,
+                    feedback_enabled: var_feedbackEnabled,
+                };
+            }
+            1 => {
+                let mut var_track = <String>::sse_decode(deserializer);
+                let mut var_releaseCount = <u32>::sse_decode(deserializer);
+                return crate::domain::stores::TesterGroupDetails::GooglePlay {
+                    track: var_track,
+                    release_count: var_releaseCount,
+                };
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseDecode for crate::domain::stores::TestingLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::domain::stores::TestingLevel::Internal,
+            1 => crate::domain::stores::TestingLevel::Closed,
+            2 => crate::domain::stores::TestingLevel::Open,
+            _ => unreachable!("Invalid variant for TestingLevel: {}", inner),
         };
     }
 }
@@ -10394,36 +12466,92 @@ fn pde_ffi_dispatcher_primary_impl(
             wire__crate__frb_api__FrbProfiles_fetch_profiles_impl(port, ptr, rust_vec_len, data_len)
         }
         107 => wire__crate__frb_api__FrbProvider_fetch_apps_impl(port, ptr, rust_vec_len, data_len),
-        113 => wire__crate__frb_api__FrbProvider_validate_impl(port, ptr, rust_vec_len, data_len),
-        114 => wire__crate__frb_api__FrbReviews_fetch_customer_reviews_impl(
+        114 => wire__crate__frb_api__FrbProvider_validate_impl(port, ptr, rust_vec_len, data_len),
+        115 => wire__crate__frb_api__FrbReviews_fetch_customer_reviews_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        115 => wire__crate__frb_api__FrbReviews_fetch_customer_reviews_page_impl(
+        116 => wire__crate__frb_api__FrbReviews_fetch_customer_reviews_page_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        116 => {
+        117 => {
             wire__crate__frb_api__FrbReviews_reply_to_review_impl(port, ptr, rust_vec_len, data_len)
         }
-        117 => {
-            wire__crate__frb_api__FrbSyncService_sync_apps_impl(port, ptr, rust_vec_len, data_len)
-        }
-        118 => wire__crate__frb_api__FrbUsers_delete_user_impl(port, ptr, rust_vec_len, data_len),
-        119 => wire__crate__frb_api__FrbUsers_fetch_team_members_impl(
+        119 => wire__crate__frb_api__FrbStores_apps_impl(port, ptr, rust_vec_len, data_len),
+        120 => wire__crate__frb_api__FrbStores_builds_impl(port, ptr, rust_vec_len, data_len),
+        122 => wire__crate__frb_api__FrbStores_listings_impl(port, ptr, rust_vec_len, data_len),
+        124 => wire__crate__frb_api__FrbStores_releases_impl(port, ptr, rust_vec_len, data_len),
+        125 => wire__crate__frb_api__FrbStores_releases_and_tester_groups_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        120 => wire__crate__frb_api__FrbUsers_fetch_users_impl(port, ptr, rust_vec_len, data_len),
-        121 => wire__crate__frb_api__FrbUsers_invite_user_impl(port, ptr, rust_vec_len, data_len),
-        125 => wire__crate__frb_api__connect_impl(port, ptr, rust_vec_len, data_len),
-        126 => {
+        126 => wire__crate__frb_api__FrbStores_team_impl(port, ptr, rust_vec_len, data_len),
+        127 => {
+            wire__crate__frb_api__FrbStores_tester_groups_impl(port, ptr, rust_vec_len, data_len)
+        }
+        128 => {
+            wire__crate__frb_api__FrbSyncService_sync_apps_impl(port, ptr, rust_vec_len, data_len)
+        }
+        129 => wire__crate__frb_api__FrbSyncService_sync_store_apps_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        130 => wire__crate__frb_api__FrbSyncService_sync_store_builds_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        131 => wire__crate__frb_api__FrbSyncService_sync_store_listings_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        132 => wire__crate__frb_api__FrbSyncService_sync_store_releases_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        133 => wire__crate__frb_api__FrbSyncService_sync_store_releases_and_tester_groups_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        134 => wire__crate__frb_api__FrbSyncService_sync_store_team_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        135 => wire__crate__frb_api__FrbSyncService_sync_store_tester_groups_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        136 => wire__crate__frb_api__FrbUsers_delete_user_impl(port, ptr, rust_vec_len, data_len),
+        137 => wire__crate__frb_api__FrbUsers_fetch_team_members_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        138 => wire__crate__frb_api__FrbUsers_fetch_users_impl(port, ptr, rust_vec_len, data_len),
+        139 => wire__crate__frb_api__FrbUsers_invite_user_impl(port, ptr, rust_vec_len, data_len),
+        143 => wire__crate__frb_api__connect_impl(port, ptr, rust_vec_len, data_len),
+        144 => {
             wire__crate__frb_api__connect_with_apple_session_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -10472,21 +12600,25 @@ fn pde_ffi_dispatcher_sync_impl(
         108 => wire__crate__frb_api__FrbProvider_kind_impl(ptr, rust_vec_len, data_len),
         109 => wire__crate__frb_api__FrbProvider_profiles_impl(ptr, rust_vec_len, data_len),
         110 => wire__crate__frb_api__FrbProvider_reviews_impl(ptr, rust_vec_len, data_len),
-        111 => wire__crate__frb_api__FrbProvider_take_refreshed_session_impl(
+        111 => wire__crate__frb_api__FrbProvider_stores_impl(ptr, rust_vec_len, data_len),
+        112 => wire__crate__frb_api__FrbProvider_take_refreshed_session_impl(
             ptr,
             rust_vec_len,
             data_len,
         ),
-        112 => wire__crate__frb_api__FrbProvider_users_impl(ptr, rust_vec_len, data_len),
-        122 => wire__crate__frb_api__apple_sign_in_impl(ptr, rust_vec_len, data_len),
-        123 => {
+        113 => wire__crate__frb_api__FrbProvider_users_impl(ptr, rust_vec_len, data_len),
+        118 => wire__crate__frb_api__FrbStores_account_id_impl(ptr, rust_vec_len, data_len),
+        121 => wire__crate__frb_api__FrbStores_capabilities_impl(ptr, rust_vec_len, data_len),
+        123 => wire__crate__frb_api__FrbStores_provider_impl(ptr, rust_vec_len, data_len),
+        140 => wire__crate__frb_api__apple_sign_in_impl(ptr, rust_vec_len, data_len),
+        141 => {
             wire__crate__frb_api__apple_sign_in_with_saved_session_impl(ptr, rust_vec_len, data_len)
         }
-        124 => wire__crate__frb_api__available_services_impl(ptr, rust_vec_len, data_len),
-        127 => wire__crate__frb_api__credential_schema_impl(ptr, rust_vec_len, data_len),
-        128 => wire__crate__frb_api__decrypt_scexport_impl(ptr, rust_vec_len, data_len),
-        129 => wire__crate__frb_api__encrypt_scexport_impl(ptr, rust_vec_len, data_len),
-        130 => wire__crate__frb_api__make_sync_service_impl(ptr, rust_vec_len, data_len),
+        142 => wire__crate__frb_api__available_services_impl(ptr, rust_vec_len, data_len),
+        145 => wire__crate__frb_api__credential_schema_impl(ptr, rust_vec_len, data_len),
+        146 => wire__crate__frb_api__decrypt_scexport_impl(ptr, rust_vec_len, data_len),
+        147 => wire__crate__frb_api__encrypt_scexport_impl(ptr, rust_vec_len, data_len),
+        148 => wire__crate__frb_api__make_sync_service_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -10752,6 +12884,21 @@ impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<
 
 impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<FrbReviews>> for FrbReviews {
     fn into_into_dart(self) -> FrbWrapper<FrbReviews> {
+        self.into()
+    }
+}
+
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<FrbStores> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self.0)
+            .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for FrbWrapper<FrbStores> {}
+
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<FrbStores>> for FrbStores {
+    fn into_into_dart(self) -> FrbWrapper<FrbStores> {
         self.into()
     }
 }
@@ -11085,6 +13232,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::AnalyticsReportsPage>
     for crate::domain::AnalyticsReportsPage
 {
     fn into_into_dart(self) -> crate::domain::AnalyticsReportsPage {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::AppAccess {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::AppAccess::All => [0.into_dart()].into_dart(),
+            crate::domain::stores::AppAccess::Apps { app_external_ids } => {
+                [1.into_dart(), app_external_ids.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::AppAccess
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::AppAccess>
+    for crate::domain::stores::AppAccess
+{
+    fn into_into_dart(self) -> crate::domain::stores::AppAccess {
         self
     }
 }
@@ -11590,6 +13762,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::BuildInfo> for crate::doma
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::BuildState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Processing => 0.into_dart(),
+            Self::Valid => 1.into_dart(),
+            Self::Invalid => 2.into_dart(),
+            Self::Failed => 3.into_dart(),
+            Self::Expired => 4.into_dart(),
+            Self::Unknown => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::BuildState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::BuildState>
+    for crate::domain::stores::BuildState
+{
+    fn into_into_dart(self) -> crate::domain::stores::BuildState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::domain::BuildsPage {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -11717,6 +13914,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::CertificateInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::CountryTargetingInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.countries.into_into_dart().into_dart(),
+            self.include_rest_of_world.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::CountryTargetingInfo
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::CountryTargetingInfo>
+    for crate::domain::CountryTargetingInfo
+{
+    fn into_into_dart(self) -> crate::domain::CountryTargetingInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::service::kind::CredentialField {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -11825,6 +14043,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::frb_api::FrbCredential>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::MemberState {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Active => 0.into_dart(),
+            Self::Invited => 1.into_dart(),
+            Self::Expired => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::MemberState
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::MemberState>
+    for crate::domain::stores::MemberState
+{
+    fn into_into_dart(self) -> crate::domain::stores::MemberState {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::domain::PhasedReleaseInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -11845,6 +14085,24 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::PhasedReleaseInfo>
     for crate::domain::PhasedReleaseInfo
 {
     fn into_into_dart(self) -> crate::domain::PhasedReleaseInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::PlayGrantInfo {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.package_name.into_into_dart().into_dart(),
+            self.app_level_permissions.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::domain::PlayGrantInfo {}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::PlayGrantInfo>
+    for crate::domain::PlayGrantInfo
+{
+    fn into_into_dart(self) -> crate::domain::PlayGrantInfo {
         self
     }
 }
@@ -11878,6 +14136,64 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::ProvisioningProfileInfo>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::ReleaseChannel {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::ReleaseChannel::Production => [0.into_dart()].into_dart(),
+            crate::domain::stores::ReleaseChannel::Testing { level, name } => [
+                1.into_dart(),
+                level.into_into_dart().into_dart(),
+                name.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::ReleaseChannel
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::ReleaseChannel>
+    for crate::domain::stores::ReleaseChannel
+{
+    fn into_into_dart(self) -> crate::domain::stores::ReleaseChannel {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::ReleaseStatus {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Draft => 0.into_dart(),
+            Self::ReadyToSubmit => 1.into_dart(),
+            Self::InReview => 2.into_dart(),
+            Self::Rejected => 3.into_dart(),
+            Self::ApprovedNotLive => 4.into_dart(),
+            Self::RollingOut => 5.into_dart(),
+            Self::Halted => 6.into_dart(),
+            Self::Live => 7.into_dart(),
+            Self::Replaced => 8.into_dart(),
+            Self::Removed => 9.into_dart(),
+            Self::Unknown => 10.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::ReleaseStatus
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::ReleaseStatus>
+    for crate::domain::stores::ReleaseStatus
+{
+    fn into_into_dart(self) -> crate::domain::stores::ReleaseStatus {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::domain::ReviewResponse {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -11894,6 +14210,28 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::ReviewResponse>
     for crate::domain::ReviewResponse
 {
     fn into_into_dart(self) -> crate::domain::ReviewResponse {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::Rollout {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.fraction.into_into_dart().into_dart(),
+            self.is_paused.into_into_dart().into_dart(),
+            self.phase.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::Rollout
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::Rollout>
+    for crate::domain::stores::Rollout
+{
+    fn into_into_dart(self) -> crate::domain::stores::Rollout {
         self
     }
 }
@@ -12012,6 +14350,486 @@ impl flutter_rust_bridge::IntoIntoDart<crate::error::StackError> for crate::erro
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreApp {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.identifier.into_into_dart().into_dart(),
+            self.platforms.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreApp
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreApp>
+    for crate::domain::stores::StoreApp
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreApp {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreAppDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::StoreAppDetails::AppStore { raw_platform } => {
+                [0.into_dart(), raw_platform.into_into_dart().into_dart()].into_dart()
+            }
+            crate::domain::stores::StoreAppDetails::GooglePlay { raw_platform } => {
+                [1.into_dart(), raw_platform.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreAppDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreAppDetails>
+    for crate::domain::stores::StoreAppDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreAppDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreBuild {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.app_external_id.into_into_dart().into_dart(),
+            self.build_number.into_into_dart().into_dart(),
+            self.version_name.into_into_dart().into_dart(),
+            self.platform.into_into_dart().into_dart(),
+            self.uploaded_at.into_into_dart().into_dart(),
+            self.expires_at.into_into_dart().into_dart(),
+            self.state.into_into_dart().into_dart(),
+            self.icon_url.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreBuild
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreBuild>
+    for crate::domain::stores::StoreBuild
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreBuild {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreBuildDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::StoreBuildDetails::AppStore {
+                raw_processing_state,
+                expired,
+                min_os_version,
+                external_build_state,
+                internal_build_state,
+                beta_review_state,
+                build_audience_type,
+                uses_non_exempt_encryption,
+            } => [
+                0.into_dart(),
+                raw_processing_state.into_into_dart().into_dart(),
+                expired.into_into_dart().into_dart(),
+                min_os_version.into_into_dart().into_dart(),
+                external_build_state.into_into_dart().into_dart(),
+                internal_build_state.into_into_dart().into_dart(),
+                beta_review_state.into_into_dart().into_dart(),
+                build_audience_type.into_into_dart().into_dart(),
+                uses_non_exempt_encryption.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::domain::stores::StoreBuildDetails::GooglePlay { sha256 } => {
+                [1.into_dart(), sha256.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreBuildDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreBuildDetails>
+    for crate::domain::stores::StoreBuildDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreBuildDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreCapability {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Apps => 0.into_dart(),
+            Self::Releases => 1.into_dart(),
+            Self::Builds => 2.into_dart(),
+            Self::Team => 3.into_dart(),
+            Self::TesterGroups => 4.into_dart(),
+            Self::Listings => 5.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreCapability
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreCapability>
+    for crate::domain::stores::StoreCapability
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreCapability {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreListing {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.app_external_id.into_into_dart().into_dart(),
+            self.release_external_id.into_into_dart().into_dart(),
+            self.locale.into_into_dart().into_dart(),
+            self.title.into_into_dart().into_dart(),
+            self.subtitle.into_into_dart().into_dart(),
+            self.description.into_into_dart().into_dart(),
+            self.keywords.into_into_dart().into_dart(),
+            self.whats_new.into_into_dart().into_dart(),
+            self.promotional_text.into_into_dart().into_dart(),
+            self.marketing_url.into_into_dart().into_dart(),
+            self.support_url.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreListing
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreListing>
+    for crate::domain::stores::StoreListing
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreListing {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreListingDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::StoreListingDetails::AppStore {
+                version_localization_id,
+                app_info_localization_id,
+                privacy_policy_url,
+            } => [
+                0.into_dart(),
+                version_localization_id.into_into_dart().into_dart(),
+                app_info_localization_id.into_into_dart().into_dart(),
+                privacy_policy_url.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::domain::stores::StoreListingDetails::GooglePlay { video_url } => {
+                [1.into_dart(), video_url.into_into_dart().into_dart()].into_dart()
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreListingDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreListingDetails>
+    for crate::domain::stores::StoreListingDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreListingDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StorePlatform {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Ios => 0.into_dart(),
+            Self::MacOs => 1.into_dart(),
+            Self::TvOs => 2.into_dart(),
+            Self::VisionOs => 3.into_dart(),
+            Self::Android => 4.into_dart(),
+            Self::WearOs => 5.into_dart(),
+            Self::AndroidTv => 6.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StorePlatform
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StorePlatform>
+    for crate::domain::stores::StorePlatform
+{
+    fn into_into_dart(self) -> crate::domain::stores::StorePlatform {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreProvider {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Apple => 0.into_dart(),
+            Self::GooglePlay => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreProvider
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreProvider>
+    for crate::domain::stores::StoreProvider
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreProvider {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreRecordOrigin {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.account_id.into_into_dart().into_dart(),
+            self.provider.into_into_dart().into_dart(),
+            self.external_id.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreRecordOrigin
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreRecordOrigin>
+    for crate::domain::stores::StoreRecordOrigin
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreRecordOrigin {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreRelease {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.app_external_id.into_into_dart().into_dart(),
+            self.version_name.into_into_dart().into_dart(),
+            self.build_numbers.into_into_dart().into_dart(),
+            self.channel.into_into_dart().into_dart(),
+            self.status.into_into_dart().into_dart(),
+            self.rollout.into_into_dart().into_dart(),
+            self.release_notes.into_into_dart().into_dart(),
+            self.platform.into_into_dart().into_dart(),
+            self.created_at.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreRelease
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreRelease>
+    for crate::domain::stores::StoreRelease
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreRelease {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreReleaseDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::StoreReleaseDetails::AppStore {
+                raw_state,
+                app_version_state,
+                copyright,
+                release_type,
+                raw_platform,
+                phased_release_id,
+                phased_release_state,
+                phased_release_start_date,
+                phased_release_total_pause_duration,
+            } => [
+                0.into_dart(),
+                raw_state.into_into_dart().into_dart(),
+                app_version_state.into_into_dart().into_dart(),
+                copyright.into_into_dart().into_dart(),
+                release_type.into_into_dart().into_dart(),
+                raw_platform.into_into_dart().into_dart(),
+                phased_release_id.into_into_dart().into_dart(),
+                phased_release_state.into_into_dart().into_dart(),
+                phased_release_start_date.into_into_dart().into_dart(),
+                phased_release_total_pause_duration
+                    .into_into_dart()
+                    .into_dart(),
+            ]
+            .into_dart(),
+            crate::domain::stores::StoreReleaseDetails::GooglePlay {
+                track,
+                raw_status,
+                raw_lifecycle_state,
+                in_app_update_priority,
+                country_targeting,
+            } => [
+                1.into_dart(),
+                track.into_into_dart().into_dart(),
+                raw_status.into_into_dart().into_dart(),
+                raw_lifecycle_state.into_into_dart().into_dart(),
+                in_app_update_priority.into_into_dart().into_dart(),
+                country_targeting.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreReleaseDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreReleaseDetails>
+    for crate::domain::stores::StoreReleaseDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreReleaseDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::StoreReleasesAndTesterGroups {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.releases.into_into_dart().into_dart(),
+            self.tester_groups.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::StoreReleasesAndTesterGroups
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::StoreReleasesAndTesterGroups>
+    for crate::domain::stores::StoreReleasesAndTesterGroups
+{
+    fn into_into_dart(self) -> crate::domain::stores::StoreReleasesAndTesterGroups {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TeamMember {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.email.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.roles.into_into_dart().into_dart(),
+            self.app_access.into_into_dart().into_dart(),
+            self.state.into_into_dart().into_dart(),
+            self.expires_at.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TeamMember
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TeamMember>
+    for crate::domain::stores::TeamMember
+{
+    fn into_into_dart(self) -> crate::domain::stores::TeamMember {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TeamMemberDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::TeamMemberDetails::AppStore {
+                raw_roles,
+                provisioning_allowed,
+                is_pending,
+            } => [
+                0.into_dart(),
+                raw_roles.into_into_dart().into_dart(),
+                provisioning_allowed.into_into_dart().into_dart(),
+                is_pending.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::domain::stores::TeamMemberDetails::GooglePlay {
+                raw_access_state,
+                developer_account_permissions,
+                grants,
+                partial,
+            } => [
+                1.into_dart(),
+                raw_access_state.into_into_dart().into_dart(),
+                developer_account_permissions.into_into_dart().into_dart(),
+                grants.into_into_dart().into_dart(),
+                partial.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TeamMemberDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TeamMemberDetails>
+    for crate::domain::stores::TeamMemberDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::TeamMemberDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::domain::TeamMemberInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -12029,6 +14847,128 @@ impl flutter_rust_bridge::IntoIntoDart<crate::domain::TeamMemberInfo>
     for crate::domain::TeamMemberInfo
 {
     fn into_into_dart(self) -> crate::domain::TeamMemberInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TeamRole {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::AccountHolder => 0.into_dart(),
+            Self::Admin => 1.into_dart(),
+            Self::AppManager => 2.into_dart(),
+            Self::Developer => 3.into_dart(),
+            Self::Marketing => 4.into_dart(),
+            Self::Finance => 5.into_dart(),
+            Self::Sales => 6.into_dart(),
+            Self::Support => 7.into_dart(),
+            Self::Reports => 8.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TeamRole
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TeamRole>
+    for crate::domain::stores::TeamRole
+{
+    fn into_into_dart(self) -> crate::domain::stores::TeamRole {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TesterGroup {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.id.into_into_dart().into_dart(),
+            self.origin.into_into_dart().into_dart(),
+            self.schema_version.into_into_dart().into_dart(),
+            self.app_external_id.into_into_dart().into_dart(),
+            self.name.into_into_dart().into_dart(),
+            self.level.into_into_dart().into_dart(),
+            self.tester_count.into_into_dart().into_dart(),
+            self.public_link.into_into_dart().into_dart(),
+            self.created_at.into_into_dart().into_dart(),
+            self.details.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TesterGroup
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TesterGroup>
+    for crate::domain::stores::TesterGroup
+{
+    fn into_into_dart(self) -> crate::domain::stores::TesterGroup {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TesterGroupDetails {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            crate::domain::stores::TesterGroupDetails::AppStore {
+                is_internal_group,
+                has_access_to_all_builds,
+                public_link_enabled,
+                feedback_enabled,
+            } => [
+                0.into_dart(),
+                is_internal_group.into_into_dart().into_dart(),
+                has_access_to_all_builds.into_into_dart().into_dart(),
+                public_link_enabled.into_into_dart().into_dart(),
+                feedback_enabled.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            crate::domain::stores::TesterGroupDetails::GooglePlay {
+                track,
+                release_count,
+            } => [
+                1.into_dart(),
+                track.into_into_dart().into_dart(),
+                release_count.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TesterGroupDetails
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TesterGroupDetails>
+    for crate::domain::stores::TesterGroupDetails
+{
+    fn into_into_dart(self) -> crate::domain::stores::TesterGroupDetails {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::domain::stores::TestingLevel {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Internal => 0.into_dart(),
+            Self::Closed => 1.into_dart(),
+            Self::Open => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::domain::stores::TestingLevel
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::domain::stores::TestingLevel>
+    for crate::domain::stores::TestingLevel
+{
+    fn into_into_dart(self) -> crate::domain::stores::TestingLevel {
         self
     }
 }
@@ -12192,6 +15132,13 @@ impl SseEncode for FrbReviews {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbReviews>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for FrbStores {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
     }
 }
 
@@ -12408,6 +15355,17 @@ impl SseEncode
 }
 
 impl SseEncode
+    for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>
+{
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        let (ptr, size) = self.sse_encode_raw();
+        <usize>::sse_encode(ptr, serializer);
+        <i32>::sse_encode(size, serializer);
+    }
+}
+
+impl SseEncode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbSyncService>>
 {
     // Codec=Sse (Serialization based), see doc to use other codecs
@@ -12567,6 +15525,24 @@ impl SseEncode for crate::domain::AnalyticsReportsPage {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Vec<crate::domain::AnalyticsReport>>::sse_encode(self.reports, serializer);
         <Option<String>>::sse_encode(self.next_token, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::AppAccess {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::AppAccess::All => {
+                <i32>::sse_encode(0, serializer);
+            }
+            crate::domain::stores::AppAccess::Apps { app_external_ids } => {
+                <i32>::sse_encode(1, serializer);
+                <Vec<String>>::sse_encode(app_external_ids, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
     }
 }
 
@@ -12863,6 +15839,26 @@ impl SseEncode for crate::domain::BuildInfo {
     }
 }
 
+impl SseEncode for crate::domain::stores::BuildState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::BuildState::Processing => 0,
+                crate::domain::stores::BuildState::Valid => 1,
+                crate::domain::stores::BuildState::Invalid => 2,
+                crate::domain::stores::BuildState::Failed => 3,
+                crate::domain::stores::BuildState::Expired => 4,
+                crate::domain::stores::BuildState::Unknown => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::domain::BuildsPage {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12941,6 +15937,14 @@ impl SseEncode for crate::domain::CertificateInfo {
     }
 }
 
+impl SseEncode for crate::domain::CountryTargetingInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<String>>::sse_encode(self.countries, serializer);
+        <bool>::sse_encode(self.include_rest_of_world, serializer);
+    }
+}
+
 impl SseEncode for crate::service::kind::CredentialField {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -12984,6 +15988,13 @@ impl SseEncode for crate::domain::DeviceInfo {
         <Option<String>>::sse_encode(self.model, serializer);
         <String>::sse_encode(self.status, serializer);
         <Option<String>>::sse_encode(self.added_date, serializer);
+    }
+}
+
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -13299,6 +16310,16 @@ impl SseEncode for Vec<Vec<String>> {
     }
 }
 
+impl SseEncode for Vec<crate::domain::PlayGrantInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::PlayGrantInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<u8> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13359,12 +16380,102 @@ impl SseEncode for Vec<crate::service::kind::ServiceKind> {
     }
 }
 
+impl SseEncode for Vec<crate::domain::stores::StoreApp> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StoreApp>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::StoreBuild> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StoreBuild>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::StoreCapability> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StoreCapability>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::StoreListing> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StoreListing>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::StorePlatform> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StorePlatform>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::StoreRelease> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::StoreRelease>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::TeamMember> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::TeamMember>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::domain::TeamMemberInfo> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::domain::TeamMemberInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::TeamRole> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::TeamRole>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::domain::stores::TesterGroup> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::domain::stores::TesterGroup>::sse_encode(item, serializer);
         }
     }
 }
@@ -13376,6 +16487,23 @@ impl SseEncode for Vec<crate::domain::UserInfo> {
         for item in self {
             <crate::domain::UserInfo>::sse_encode(item, serializer);
         }
+    }
+}
+
+impl SseEncode for crate::domain::stores::MemberState {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::MemberState::Active => 0,
+                crate::domain::stores::MemberState::Invited => 1,
+                crate::domain::stores::MemberState::Expired => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -13529,6 +16657,16 @@ impl SseEncode for Option<FrbReviews> {
     }
 }
 
+impl SseEncode for Option<FrbStores> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <FrbStores>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<FrbUsers> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13579,6 +16717,26 @@ impl SseEncode for Option<crate::domain::BuildInfo> {
     }
 }
 
+impl SseEncode for Option<crate::domain::CountryTargetingInfo> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::CountryTargetingInfo>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13619,6 +16777,96 @@ impl SseEncode for Option<crate::domain::ReviewResponse> {
     }
 }
 
+impl SseEncode for Option<crate::domain::stores::Rollout> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::Rollout>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::StoreAppDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::StoreAppDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::StoreBuildDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::StoreBuildDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::StoreListingDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::StoreListingDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::StorePlatform> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::StorePlatform>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::StoreReleaseDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::StoreReleaseDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::TeamMemberDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::TeamMemberDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::domain::stores::TesterGroupDetails> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::domain::stores::TesterGroupDetails>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<u32> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <u32>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<Vec<String>> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13650,6 +16898,14 @@ impl SseEncode for crate::domain::PhasedReleaseInfo {
     }
 }
 
+impl SseEncode for crate::domain::PlayGrantInfo {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.package_name, serializer);
+        <Vec<String>>::sse_encode(self.app_level_permissions, serializer);
+    }
+}
+
 impl SseEncode for crate::domain::ProvisioningProfileInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13674,6 +16930,50 @@ impl SseEncode for (String, String) {
     }
 }
 
+impl SseEncode for crate::domain::stores::ReleaseChannel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::ReleaseChannel::Production => {
+                <i32>::sse_encode(0, serializer);
+            }
+            crate::domain::stores::ReleaseChannel::Testing { level, name } => {
+                <i32>::sse_encode(1, serializer);
+                <crate::domain::stores::TestingLevel>::sse_encode(level, serializer);
+                <String>::sse_encode(name, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::ReleaseStatus {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::ReleaseStatus::Draft => 0,
+                crate::domain::stores::ReleaseStatus::ReadyToSubmit => 1,
+                crate::domain::stores::ReleaseStatus::InReview => 2,
+                crate::domain::stores::ReleaseStatus::Rejected => 3,
+                crate::domain::stores::ReleaseStatus::ApprovedNotLive => 4,
+                crate::domain::stores::ReleaseStatus::RollingOut => 5,
+                crate::domain::stores::ReleaseStatus::Halted => 6,
+                crate::domain::stores::ReleaseStatus::Live => 7,
+                crate::domain::stores::ReleaseStatus::Replaced => 8,
+                crate::domain::stores::ReleaseStatus::Removed => 9,
+                crate::domain::stores::ReleaseStatus::Unknown => 10,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::domain::ReviewResponse {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13681,6 +16981,15 @@ impl SseEncode for crate::domain::ReviewResponse {
         <Option<String>>::sse_encode(self.body, serializer);
         <Option<String>>::sse_encode(self.state, serializer);
         <Option<String>>::sse_encode(self.last_modified_date, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::Rollout {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<f64>>::sse_encode(self.fraction, serializer);
+        <bool>::sse_encode(self.is_paused, serializer);
+        <Option<i32>>::sse_encode(self.phase, serializer);
     }
 }
 
@@ -13773,6 +17082,329 @@ impl SseEncode for crate::error::StackError {
     }
 }
 
+impl SseEncode for crate::domain::stores::StoreApp {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.identifier, serializer);
+        <Vec<crate::domain::stores::StorePlatform>>::sse_encode(self.platforms, serializer);
+        <Option<crate::domain::stores::StoreAppDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreAppDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::StoreAppDetails::AppStore { raw_platform } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(raw_platform, serializer);
+            }
+            crate::domain::stores::StoreAppDetails::GooglePlay { raw_platform } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<String>>::sse_encode(raw_platform, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreBuild {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <String>::sse_encode(self.app_external_id, serializer);
+        <String>::sse_encode(self.build_number, serializer);
+        <Option<String>>::sse_encode(self.version_name, serializer);
+        <Option<crate::domain::stores::StorePlatform>>::sse_encode(self.platform, serializer);
+        <Option<String>>::sse_encode(self.uploaded_at, serializer);
+        <Option<String>>::sse_encode(self.expires_at, serializer);
+        <crate::domain::stores::BuildState>::sse_encode(self.state, serializer);
+        <Option<String>>::sse_encode(self.icon_url, serializer);
+        <Option<crate::domain::stores::StoreBuildDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreBuildDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::StoreBuildDetails::AppStore {
+                raw_processing_state,
+                expired,
+                min_os_version,
+                external_build_state,
+                internal_build_state,
+                beta_review_state,
+                build_audience_type,
+                uses_non_exempt_encryption,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(raw_processing_state, serializer);
+                <Option<bool>>::sse_encode(expired, serializer);
+                <Option<String>>::sse_encode(min_os_version, serializer);
+                <Option<String>>::sse_encode(external_build_state, serializer);
+                <Option<String>>::sse_encode(internal_build_state, serializer);
+                <Option<String>>::sse_encode(beta_review_state, serializer);
+                <Option<String>>::sse_encode(build_audience_type, serializer);
+                <Option<bool>>::sse_encode(uses_non_exempt_encryption, serializer);
+            }
+            crate::domain::stores::StoreBuildDetails::GooglePlay { sha256 } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<String>>::sse_encode(sha256, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreCapability {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::StoreCapability::Apps => 0,
+                crate::domain::stores::StoreCapability::Releases => 1,
+                crate::domain::stores::StoreCapability::Builds => 2,
+                crate::domain::stores::StoreCapability::Team => 3,
+                crate::domain::stores::StoreCapability::TesterGroups => 4,
+                crate::domain::stores::StoreCapability::Listings => 5,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreListing {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <String>::sse_encode(self.app_external_id, serializer);
+        <Option<String>>::sse_encode(self.release_external_id, serializer);
+        <String>::sse_encode(self.locale, serializer);
+        <Option<String>>::sse_encode(self.title, serializer);
+        <Option<String>>::sse_encode(self.subtitle, serializer);
+        <Option<String>>::sse_encode(self.description, serializer);
+        <Option<String>>::sse_encode(self.keywords, serializer);
+        <Option<String>>::sse_encode(self.whats_new, serializer);
+        <Option<String>>::sse_encode(self.promotional_text, serializer);
+        <Option<String>>::sse_encode(self.marketing_url, serializer);
+        <Option<String>>::sse_encode(self.support_url, serializer);
+        <Option<crate::domain::stores::StoreListingDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreListingDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::StoreListingDetails::AppStore {
+                version_localization_id,
+                app_info_localization_id,
+                privacy_policy_url,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(version_localization_id, serializer);
+                <Option<String>>::sse_encode(app_info_localization_id, serializer);
+                <Option<String>>::sse_encode(privacy_policy_url, serializer);
+            }
+            crate::domain::stores::StoreListingDetails::GooglePlay { video_url } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<String>>::sse_encode(video_url, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::StorePlatform {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::StorePlatform::Ios => 0,
+                crate::domain::stores::StorePlatform::MacOs => 1,
+                crate::domain::stores::StorePlatform::TvOs => 2,
+                crate::domain::stores::StorePlatform::VisionOs => 3,
+                crate::domain::stores::StorePlatform::Android => 4,
+                crate::domain::stores::StorePlatform::WearOs => 5,
+                crate::domain::stores::StorePlatform::AndroidTv => 6,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreProvider {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::StoreProvider::Apple => 0,
+                crate::domain::stores::StoreProvider::GooglePlay => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreRecordOrigin {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.account_id, serializer);
+        <crate::domain::stores::StoreProvider>::sse_encode(self.provider, serializer);
+        <String>::sse_encode(self.external_id, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreRelease {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <String>::sse_encode(self.app_external_id, serializer);
+        <Option<String>>::sse_encode(self.version_name, serializer);
+        <Vec<String>>::sse_encode(self.build_numbers, serializer);
+        <crate::domain::stores::ReleaseChannel>::sse_encode(self.channel, serializer);
+        <crate::domain::stores::ReleaseStatus>::sse_encode(self.status, serializer);
+        <Option<crate::domain::stores::Rollout>>::sse_encode(self.rollout, serializer);
+        <std::collections::HashMap<String, String>>::sse_encode(self.release_notes, serializer);
+        <Option<crate::domain::stores::StorePlatform>>::sse_encode(self.platform, serializer);
+        <Option<String>>::sse_encode(self.created_at, serializer);
+        <Option<crate::domain::stores::StoreReleaseDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreReleaseDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::StoreReleaseDetails::AppStore {
+                raw_state,
+                app_version_state,
+                copyright,
+                release_type,
+                raw_platform,
+                phased_release_id,
+                phased_release_state,
+                phased_release_start_date,
+                phased_release_total_pause_duration,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<String>>::sse_encode(raw_state, serializer);
+                <Option<String>>::sse_encode(app_version_state, serializer);
+                <Option<String>>::sse_encode(copyright, serializer);
+                <Option<String>>::sse_encode(release_type, serializer);
+                <Option<String>>::sse_encode(raw_platform, serializer);
+                <Option<String>>::sse_encode(phased_release_id, serializer);
+                <Option<String>>::sse_encode(phased_release_state, serializer);
+                <Option<String>>::sse_encode(phased_release_start_date, serializer);
+                <Option<i32>>::sse_encode(phased_release_total_pause_duration, serializer);
+            }
+            crate::domain::stores::StoreReleaseDetails::GooglePlay {
+                track,
+                raw_status,
+                raw_lifecycle_state,
+                in_app_update_priority,
+                country_targeting,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(track, serializer);
+                <Option<String>>::sse_encode(raw_status, serializer);
+                <Option<String>>::sse_encode(raw_lifecycle_state, serializer);
+                <Option<i32>>::sse_encode(in_app_update_priority, serializer);
+                <Option<crate::domain::CountryTargetingInfo>>::sse_encode(
+                    country_targeting,
+                    serializer,
+                );
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::StoreReleasesAndTesterGroups {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<crate::domain::stores::StoreRelease>>::sse_encode(self.releases, serializer);
+        <Vec<crate::domain::stores::TesterGroup>>::sse_encode(self.tester_groups, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::TeamMember {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <Option<String>>::sse_encode(self.email, serializer);
+        <Option<String>>::sse_encode(self.name, serializer);
+        <Vec<crate::domain::stores::TeamRole>>::sse_encode(self.roles, serializer);
+        <crate::domain::stores::AppAccess>::sse_encode(self.app_access, serializer);
+        <crate::domain::stores::MemberState>::sse_encode(self.state, serializer);
+        <Option<String>>::sse_encode(self.expires_at, serializer);
+        <Option<crate::domain::stores::TeamMemberDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::TeamMemberDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::TeamMemberDetails::AppStore {
+                raw_roles,
+                provisioning_allowed,
+                is_pending,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Vec<String>>::sse_encode(raw_roles, serializer);
+                <bool>::sse_encode(provisioning_allowed, serializer);
+                <bool>::sse_encode(is_pending, serializer);
+            }
+            crate::domain::stores::TeamMemberDetails::GooglePlay {
+                raw_access_state,
+                developer_account_permissions,
+                grants,
+                partial,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <Option<String>>::sse_encode(raw_access_state, serializer);
+                <Vec<String>>::sse_encode(developer_account_permissions, serializer);
+                <Vec<crate::domain::PlayGrantInfo>>::sse_encode(grants, serializer);
+                <bool>::sse_encode(partial, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
 impl SseEncode for crate::domain::TeamMemberInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -13781,6 +17413,93 @@ impl SseEncode for crate::domain::TeamMemberInfo {
         <Option<String>>::sse_encode(self.last_name, serializer);
         <Option<String>>::sse_encode(self.username, serializer);
         <Vec<String>>::sse_encode(self.roles, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::TeamRole {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::TeamRole::AccountHolder => 0,
+                crate::domain::stores::TeamRole::Admin => 1,
+                crate::domain::stores::TeamRole::AppManager => 2,
+                crate::domain::stores::TeamRole::Developer => 3,
+                crate::domain::stores::TeamRole::Marketing => 4,
+                crate::domain::stores::TeamRole::Finance => 5,
+                crate::domain::stores::TeamRole::Sales => 6,
+                crate::domain::stores::TeamRole::Support => 7,
+                crate::domain::stores::TeamRole::Reports => 8,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for crate::domain::stores::TesterGroup {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <crate::domain::stores::StoreRecordOrigin>::sse_encode(self.origin, serializer);
+        <u32>::sse_encode(self.schema_version, serializer);
+        <String>::sse_encode(self.app_external_id, serializer);
+        <String>::sse_encode(self.name, serializer);
+        <crate::domain::stores::TestingLevel>::sse_encode(self.level, serializer);
+        <Option<u32>>::sse_encode(self.tester_count, serializer);
+        <Option<String>>::sse_encode(self.public_link, serializer);
+        <Option<String>>::sse_encode(self.created_at, serializer);
+        <Option<crate::domain::stores::TesterGroupDetails>>::sse_encode(self.details, serializer);
+    }
+}
+
+impl SseEncode for crate::domain::stores::TesterGroupDetails {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        match self {
+            crate::domain::stores::TesterGroupDetails::AppStore {
+                is_internal_group,
+                has_access_to_all_builds,
+                public_link_enabled,
+                feedback_enabled,
+            } => {
+                <i32>::sse_encode(0, serializer);
+                <Option<bool>>::sse_encode(is_internal_group, serializer);
+                <Option<bool>>::sse_encode(has_access_to_all_builds, serializer);
+                <Option<bool>>::sse_encode(public_link_enabled, serializer);
+                <Option<bool>>::sse_encode(feedback_enabled, serializer);
+            }
+            crate::domain::stores::TesterGroupDetails::GooglePlay {
+                track,
+                release_count,
+            } => {
+                <i32>::sse_encode(1, serializer);
+                <String>::sse_encode(track, serializer);
+                <u32>::sse_encode(release_count, serializer);
+            }
+            _ => {
+                unimplemented!("");
+            }
+        }
+    }
+}
+
+impl SseEncode for crate::domain::stores::TestingLevel {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::domain::stores::TestingLevel::Internal => 0,
+                crate::domain::stores::TestingLevel::Closed => 1,
+                crate::domain::stores::TestingLevel::Open => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -14090,6 +17809,20 @@ mod io {
     }
 
     #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_stack_core_rust_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFrbStores(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>::increment_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
+    pub extern "C" fn frbgen_stack_core_rust_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFrbStores(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>::decrement_strong_count(ptr as _);
+    }
+
+    #[unsafe(no_mangle)]
     pub extern "C" fn frbgen_stack_core_rust_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFrbSyncService(
         ptr: *const std::ffi::c_void,
     ) {
@@ -14368,6 +18101,20 @@ mod web {
         ptr: *const std::ffi::c_void,
     ) {
         MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbReviews>>::decrement_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFrbStores(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>::increment_strong_count(ptr as _);
+    }
+
+    #[wasm_bindgen]
+    pub fn rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerFrbStores(
+        ptr: *const std::ffi::c_void,
+    ) {
+        MoiArc::<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<FrbStores>>::decrement_strong_count(ptr as _);
     }
 
     #[wasm_bindgen]

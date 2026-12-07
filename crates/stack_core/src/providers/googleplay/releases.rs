@@ -120,6 +120,26 @@ impl GooglePlayClient {
         package_name: &str,
         track: &str,
     ) -> Result<Vec<ReleaseSummaryInfo>, StackError> {
+        Ok(self
+            .fetch_release_summaries_or_missing(package_name, track)
+            .await?
+            .unwrap_or_default())
+    }
+
+    /// [`Self::fetch_release_summaries`], but a `404` from Google is `None`
+    /// instead of an empty list, so a caller that knows the track exists (the
+    /// Stores facet, which asks only for tracks an edit just listed with
+    /// releases) can tell "the review state could not be read" from "no
+    /// releases". Everything else (local validation, empty bodies, errors) is
+    /// as in [`Self::fetch_release_summaries`].
+    ///
+    /// # Errors
+    /// As [`Self::fetch_release_summaries`].
+    pub(crate) async fn fetch_release_summaries_or_missing(
+        &self,
+        package_name: &str,
+        track: &str,
+    ) -> Result<Option<Vec<ReleaseSummaryInfo>>, StackError> {
         let url = self.publisher_url(package_name, &[TRACKS, track, RELEASES])?;
         let hints = ErrorHints {
             api: GoogleApi::Publisher,
@@ -138,7 +158,7 @@ impl GooglePlayClient {
                          404, read as an unknown track; returning no releases"
                     )
                 });
-                return Ok(Vec::new());
+                return Ok(None);
             }
             Err(err) => return Err(err),
         };
@@ -150,7 +170,7 @@ impl GooglePlayClient {
                     status.as_u16()
                 )
             });
-            return Ok(Vec::new());
+            return Ok(Some(Vec::new()));
         }
         let response: ListReleaseSummariesResponse =
             decode_list_body(&body, "tracks.releases.list", target::PLAY_TRACKS)?;
@@ -165,7 +185,7 @@ impl GooglePlayClient {
                 describe_summaries(&summaries)
             )
         });
-        Ok(summaries)
+        Ok(Some(summaries))
     }
 }
 
@@ -392,6 +412,48 @@ mod tests {
                 "release summaries of com.example.app track my track: Google answered 404, read \
               as an unknown track; returning no releases"
             ]
+        );
+    }
+
+    /// The Stores path must tell a 404 (review state unreadable) from a track
+    /// without releases (empty 2xx).
+    #[tokio::test]
+    async fn or_missing_tells_a_404_from_no_releases() {
+        let server = MockServer::start().await;
+        mount_token(&server, "tok-1", 1).await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/androidpublisher/v3/applications/com.example.app/tracks/beta/releases",
+            ))
+            .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({
+                "error": { "code": 404, "message": "Track not found.", "status": "NOT_FOUND" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path(
+                "/androidpublisher/v3/applications/com.example.app/tracks/alpha/releases",
+            ))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let client = client(&server);
+        assert_eq!(
+            client
+                .fetch_release_summaries_or_missing(PACKAGE, "beta")
+                .await
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            client
+                .fetch_release_summaries_or_missing(PACKAGE, "alpha")
+                .await
+                .unwrap(),
+            Some(Vec::new())
         );
     }
 

@@ -26,5 +26,6 @@ pub(crate) mod play_users;
 pub(crate) mod profiles;
 pub(crate) mod reviews;
 pub(crate) mod store_listings;
+pub(crate) mod stores;
 pub(crate) mod tracks;
 pub(crate) mod users;

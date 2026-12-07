@@ -69,6 +69,13 @@ pub use auth::apple_session::flow::{
     AppleCodeDelivery, AppleCodeMethod, AppleSignInStep, AppleTrustedPhone,
 };
 pub use auth::apple_session::session::AppleTeam;
+pub use domain::stores::{
+    AppAccess, BuildState, MemberState, ReleaseChannel, ReleaseStatus, Rollout, StoreApp,
+    StoreAppDetails, StoreBuild, StoreBuildDetails, StoreCapability, StoreListing,
+    StoreListingDetails, StorePlatform, StoreProvider, StoreRecordOrigin, StoreRelease,
+    StoreReleaseDetails, StoreReleasesAndTesterGroups, TeamMember, TeamMemberDetails, TeamRole,
+    TesterGroup, TesterGroupDetails, TestingLevel,
+};
 pub use domain::{
     AccountExport, AnalyticsReport, AnalyticsReportData, AnalyticsReportInstance,
     AnalyticsReportInstancesPage, AnalyticsReportRequest, AnalyticsReportRequestsPage,
@@ -98,6 +105,7 @@ pub use service::capabilities::builds::Builds;
 pub use service::capabilities::play_users::PlayUsers;
 pub use service::capabilities::reviews::Reviews;
 pub use service::capabilities::store_listings::StoreListings;
+pub use service::capabilities::stores::Stores;
 pub use service::capabilities::tracks::Tracks;
 pub use service::kind::{CredentialField, ServiceKind};
 pub use service::provider::{Capability, Provider};

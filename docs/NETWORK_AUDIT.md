@@ -150,7 +150,7 @@ Provider, sync and sign-in:
 | Handle | Operations |
 | --- | --- |
 | `provider` | `provider.validate`, `provider.fetch_apps` |
-| `sync` | `sync.sync_apps` (its `provider.fetch_apps` has it as parent) |
+| `sync` | `sync.sync_apps` (its `provider.fetch_apps` has it as parent), `sync.sync_store_apps`, `sync.sync_store_releases`, `sync.sync_store_builds`, `sync.sync_store_tester_groups`, `sync.sync_store_listings`, `sync.sync_store_team`, `sync.sync_store_releases_and_tester_groups` (each has its `stores.*` call as child) |
 | `apple_id` | `apple_id.start`, `apple_id.request_sms`, `apple_id.submit_code` |
 
 Capability handles:
@@ -175,6 +175,7 @@ Capability handles:
 | `profiles` | `profiles.fetch_profiles`, `profiles.create_profile`, `profiles.delete_profile`, `profiles.fetch_profile_content` |
 | `reviews` | `reviews.fetch_customer_reviews`, `reviews.fetch_customer_reviews_page`, `reviews.fetch_review_submissions`, `reviews.reply_to_review`, `reviews.delete_review_response`, `reviews.submit_review_submission`, `reviews.discard_review_submission` |
 | `store_listings` | `store_listings.fetch_store_listings` |
+| `stores` | `stores.apps`, `stores.releases`, `stores.builds`, `stores.team`, `stores.tester_groups`, `stores.listings`, `stores.releases_and_tester_groups` (the Stores category facet; its requests carry these names directly, not the per-store handle names). App Store Connect: `stores.builds` reads ONE builds page (newest 50, `links.next` not followed); `stores.tester_groups` reads every beta-group page (50 per page); `stores.releases` and `stores.listings` read one versions page (50); `stores.listings` reads the app infos in one request (`appInfos?include=appInfoLocalizations`). Google Play: `stores.releases_and_tester_groups` opens one edit for both, where the two separate calls open one each |
 | `tracks` | `tracks.fetch_tracks`, `tracks.fetch_release_summaries`, `tracks.fetch_bundles`, `tracks.apply_release_change` |
 | `users` | `users.fetch_team_members`, `users.fetch_users`, `users.invite_user`, `users.delete_user`, `users.update_user`, `users.fetch_user_visible_apps`, `users.update_user_visible_apps` |
 
