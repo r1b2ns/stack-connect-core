@@ -34,6 +34,7 @@ each as an `async` sub-object off `Provider`:
 | `BetaBuildLocalizations` | per-build "What to Test" read/write |
 | `BetaAppLocalizations` | app-level feedback email + description read/write |
 | `BetaAppReviewDetail` | TestFlight "Test Information" (contact + demo account) |
+| `BetaFeedback` | TestFlight tester feedback: screenshot and crash submissions (newest first, with tester + build), crash log text, delete; screenshot URLs are passed through with their expiration date |
 | `AppMetadata` | app info / localizations |
 | `AccessibilityDeclarations` | accessibility declarations |
 | `Users` | team users + invitations |

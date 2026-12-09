@@ -294,6 +294,7 @@ mod tests {
                 Capability::Apps,
                 Capability::Reviews,
                 Capability::BetaGroups,
+                Capability::BetaFeedback,
                 Capability::Users,
                 Capability::Devices,
                 Capability::BundleIds,

@@ -11,10 +11,11 @@ use crate::domain::{
     AnalyticsReportRequest, AnalyticsReportRequestsPage, AnalyticsReportSegmentsPage,
     AnalyticsReportsPage, AppCategoryInfo, AppInfo, AppInfoDetails, AppInfoLocalizationInfo,
     AppReviewDetailInfo, AppStoreLocalizationInfo, AppStoreVersionInfo, BetaAppLocalizationInfo,
-    BetaAppReviewDetailInfo, BetaBuildLocalizationInfo, BetaGroupInfo, BetaTesterInfo,
-    BuildDetailInfo, BuildInfo, BuildsPage, BundleIdCapabilityInfo, BundleIdInfo, CertificateInfo,
-    CustomerReview, CustomerReviewsPage, DeviceInfo, PhasedReleaseInfo, ProvisioningProfileInfo,
-    ReviewResponse, ReviewSubmission, ScreenshotInfo, ScreenshotSetInfo, TeamMemberInfo, UserInfo,
+    BetaAppReviewDetailInfo, BetaBuildLocalizationInfo, BetaFeedbackInfo, BetaGroupInfo,
+    BetaScreenshotFeedbackInfo, BetaTesterInfo, BuildDetailInfo, BuildInfo, BuildsPage,
+    BundleIdCapabilityInfo, BundleIdInfo, CertificateInfo, CustomerReview, CustomerReviewsPage,
+    DeviceInfo, PhasedReleaseInfo, ProvisioningProfileInfo, ReviewResponse, ReviewSubmission,
+    ScreenshotInfo, ScreenshotSetInfo, TeamMemberInfo, UserInfo,
 };
 use crate::error::StackError;
 use crate::ports::DebugLogger;
@@ -34,6 +35,7 @@ use crate::service::capabilities::beta_app_review_detail::{
 use crate::service::capabilities::beta_build_localizations::{
     BetaBuildLocalizations, BetaBuildLocalizationsImpl,
 };
+use crate::service::capabilities::beta_feedback::{BetaFeedback, BetaFeedbackImpl};
 use crate::service::capabilities::beta_groups::{BetaGroups, BetaGroupsImpl};
 use crate::service::capabilities::builds::{Builds, BuildsImpl};
 use crate::service::capabilities::bundle_ids::{BundleIds, BundleIdsImpl};
@@ -121,6 +123,7 @@ impl ProviderImpl for AppStoreProvider {
             Capability::Profiles,
             Capability::Analytics,
             Capability::AppIcons,
+            Capability::BetaFeedback,
         ];
         if self.client.is_web_session() {
             all.retain(|c| !API_KEY_ONLY_CAPABILITIES.contains(c));
@@ -242,6 +245,50 @@ impl ProviderImpl for AppStoreProvider {
         Some(AppIcons::new(Box::new(AppStoreAppIcons {
             client: Arc::clone(&self.client),
         })))
+    }
+
+    fn beta_feedback(&self) -> Option<Arc<BetaFeedback>> {
+        Some(BetaFeedback::new(Box::new(AppStoreBetaFeedback {
+            client: Arc::clone(&self.client),
+        })))
+    }
+}
+
+/// App Store Connect implementation of the [`BetaFeedbackImpl`] capability
+/// contract. Holds the shared [`AppStoreClient`], so an Apple ID account reads
+/// the same feedback through iris with its web session.
+struct AppStoreBetaFeedback {
+    client: Arc<AppStoreClient>,
+}
+
+#[async_trait]
+impl BetaFeedbackImpl for AppStoreBetaFeedback {
+    async fn fetch_screenshot_feedback(
+        &self,
+        app_id: String,
+        limit: u32,
+    ) -> Result<Vec<BetaScreenshotFeedbackInfo>, StackError> {
+        self.client.fetch_screenshot_feedback(&app_id, limit).await
+    }
+
+    async fn fetch_crash_feedback(
+        &self,
+        app_id: String,
+        limit: u32,
+    ) -> Result<Vec<BetaFeedbackInfo>, StackError> {
+        self.client.fetch_crash_feedback(&app_id, limit).await
+    }
+
+    async fn fetch_crash_log(&self, submission_id: String) -> Result<Option<String>, StackError> {
+        self.client.fetch_crash_log(&submission_id).await
+    }
+
+    async fn delete_screenshot_feedback(&self, submission_id: String) -> Result<(), StackError> {
+        self.client.delete_screenshot_feedback(&submission_id).await
+    }
+
+    async fn delete_crash_feedback(&self, submission_id: String) -> Result<(), StackError> {
+        self.client.delete_crash_feedback(&submission_id).await
     }
 }
 
@@ -1429,7 +1476,8 @@ mod tests {
                 Capability::Certificates,
                 Capability::Profiles,
                 Capability::Analytics,
-                Capability::AppIcons
+                Capability::AppIcons,
+                Capability::BetaFeedback
             ]
         );
     }
@@ -1585,6 +1633,101 @@ mod tests {
         // `Some`.
         assert!(provider().app_icons().is_some());
         assert!(provider().capabilities().contains(&Capability::AppIcons));
+    }
+
+    #[test]
+    fn exposes_beta_feedback_capability_handle() {
+        // App Store Connect serves TestFlight tester feedback, so the accessor
+        // must return `Some`.
+        assert!(provider().beta_feedback().is_some());
+        assert!(provider()
+            .capabilities()
+            .contains(&Capability::BetaFeedback));
+    }
+
+    #[tokio::test]
+    async fn beta_feedback_handle_delegates_every_call_to_the_client() {
+        use wiremock::matchers::path_regex;
+
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1/betaFeedbackScreenshotSubmissions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{
+                    "type": "betaFeedbackScreenshotSubmissions", "id": "ss-1",
+                    "attributes": { "comment": "looks off", "screenshots": [
+                        { "url": "https://img.example.com/1.png", "width": 10, "height": 20 }
+                    ] }
+                }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{ "type": "betaFeedbackCrashSubmissions", "id": "c-1" }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/betaFeedbackCrashSubmissions/c-1/crashLog"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": { "type": "betaCrashLogs", "id": "l-1", "attributes": { "logText": "boom" } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path_regex(
+                "^/v1/betaFeedback(Screenshot|Crash)Submissions/(ss|c)-1$",
+            ))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(2)
+            .mount(&server)
+            .await;
+
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
+        let p = AppStoreProvider {
+            client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
+        };
+        let feedback = p.beta_feedback().unwrap();
+
+        let screenshots = feedback
+            .fetch_screenshot_feedback("app-1".into(), 10)
+            .await
+            .unwrap();
+        assert_eq!(
+            screenshots[0].feedback.comment.as_deref(),
+            Some("looks off")
+        );
+        assert_eq!(
+            screenshots[0].screenshots[0].url,
+            "https://img.example.com/1.png"
+        );
+        let crashes = feedback
+            .fetch_crash_feedback("app-1".into(), 10)
+            .await
+            .unwrap();
+        assert_eq!(crashes[0].id, "c-1");
+        assert_eq!(
+            feedback
+                .fetch_crash_log("c-1".into())
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("boom")
+        );
+        feedback
+            .delete_screenshot_feedback("ss-1".into())
+            .await
+            .unwrap();
+        feedback.delete_crash_feedback("c-1".into()).await.unwrap();
     }
 
     #[tokio::test]

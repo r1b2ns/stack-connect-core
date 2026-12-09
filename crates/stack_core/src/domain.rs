@@ -585,6 +585,78 @@ pub struct BetaTesterInfo {
     pub state: Option<String>,
 }
 
+/// What a TestFlight tester's feedback submission (crash or screenshot) says
+/// about itself: who sent it, from which device, on which build.
+///
+/// Every attribute is optional: App Store Connect omits fields it does not
+/// know, and a field that is missing or of an unexpected type decodes to
+/// `None` instead of failing the whole list. Dates are raw ISO8601 strings
+/// (the host owns date parsing); `connection_type`, `device_family` and the
+/// platforms are the raw ASC enum values (`WIFI`, `IPHONE`, `IOS`, ...).
+///
+/// The tester's name and `tester_id` come from the submission's `tester`
+/// relationship (the name only when it was included); `build_number` and
+/// `build_uploaded_date` only when its `build` was included. `email` is the
+/// submission's own `email`, falling back to the included tester's.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct BetaFeedbackInfo {
+    pub id: String,
+    pub created_date: Option<String>,
+    pub comment: Option<String>,
+    pub email: Option<String>,
+    pub tester_id: Option<String>,
+    pub tester_first_name: Option<String>,
+    pub tester_last_name: Option<String>,
+    pub device_model: Option<String>,
+    pub os_version: Option<String>,
+    pub device_family: Option<String>,
+    pub device_platform: Option<String>,
+    pub app_platform: Option<String>,
+    pub locale: Option<String>,
+    pub time_zone: Option<String>,
+    pub architecture: Option<String>,
+    pub connection_type: Option<String>,
+    pub paired_apple_watch: Option<String>,
+    pub battery_percentage: Option<i32>,
+    pub app_uptime_in_milliseconds: Option<i64>,
+    pub disk_bytes_available: Option<i64>,
+    pub disk_bytes_total: Option<i64>,
+    pub screen_width_in_points: Option<i32>,
+    pub screen_height_in_points: Option<i32>,
+    pub build_bundle_id: Option<String>,
+    /// The id of the build the feedback was sent from (the `build`
+    /// relationship's linkage).
+    pub build_id: Option<String>,
+    /// The included build's `version` (its build number, e.g. `"42"`).
+    pub build_number: Option<String>,
+    /// The included build's `uploadedDate` (raw ISO8601).
+    pub build_uploaded_date: Option<String>,
+}
+
+/// One screenshot attached to a TestFlight screenshot feedback. `url` is a
+/// pre-signed, expiring link: load it before `expiration_date` and refetch the
+/// feedback for a fresh one afterwards. It needs no credential, so never send
+/// account cookies or tokens with it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct BetaFeedbackScreenshotInfo {
+    pub url: String,
+    pub width: Option<i32>,
+    pub height: Option<i32>,
+    /// Raw ISO8601.
+    pub expiration_date: Option<String>,
+}
+
+/// A TestFlight screenshot feedback: the shared [`BetaFeedbackInfo`] plus its
+/// screenshots, in the order App Store Connect lists them.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, uniffi::Record)]
+#[serde(rename_all = "camelCase")]
+pub struct BetaScreenshotFeedbackInfo {
+    pub feedback: BetaFeedbackInfo,
+    pub screenshots: Vec<BetaFeedbackScreenshotInfo>,
+}
+
 /// A team member of the connected App Store Connect account: the lightweight
 /// projection of a `users` resource carrying only `first_name`/`last_name`, the
 /// `username` (App Store Connect stores the member's login email here), and the

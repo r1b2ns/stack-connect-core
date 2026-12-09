@@ -80,10 +80,11 @@ pub use domain::{
     AccountExport, AnalyticsReport, AnalyticsReportData, AnalyticsReportInstance,
     AnalyticsReportInstancesPage, AnalyticsReportRequest, AnalyticsReportRequestsPage,
     AnalyticsReportSegment, AnalyticsReportSegmentsPage, AnalyticsReportsPage, AppDetailsInfo,
-    AppInfo, AppReviewDetailInfo, AppStoreLocalizationInfo, AppStoreVersionInfo, BetaGroupInfo,
-    BetaTesterInfo, BuildDetailInfo, BuildInfo, BuildsPage, BundleInfo, ChangesInReviewBehavior,
-    CommitOptions, CountryTargetingInfo, CustomerReview, CustomerReviewsPage, LocalizedTextInfo,
-    NewRelease, NewReleaseStatus, PhasedReleaseInfo, PlayGrantInfo, PlayUserInfo, ReleaseChange,
+    AppInfo, AppReviewDetailInfo, AppStoreLocalizationInfo, AppStoreVersionInfo, BetaFeedbackInfo,
+    BetaFeedbackScreenshotInfo, BetaGroupInfo, BetaScreenshotFeedbackInfo, BetaTesterInfo,
+    BuildDetailInfo, BuildInfo, BuildsPage, BundleInfo, ChangesInReviewBehavior, CommitOptions,
+    CountryTargetingInfo, CustomerReview, CustomerReviewsPage, LocalizedTextInfo, NewRelease,
+    NewReleaseStatus, PhasedReleaseInfo, PlayGrantInfo, PlayUserInfo, ReleaseChange,
     ReleaseMetadataUpdate, ReleaseSummaryInfo, ReviewResponse, ReviewSubmission, ScreenshotInfo,
     ScreenshotSetInfo, StoreListingInfo, TrackInfo, TrackReleaseInfo,
 };
@@ -100,6 +101,7 @@ pub use service::capabilities::analytics::Analytics;
 pub use service::capabilities::app_details::AppDetails;
 pub use service::capabilities::app_icons::AppIcons;
 pub use service::capabilities::app_store_versions::AppStoreVersions;
+pub use service::capabilities::beta_feedback::BetaFeedback;
 pub use service::capabilities::beta_groups::BetaGroups;
 pub use service::capabilities::builds::Builds;
 pub use service::capabilities::play_users::PlayUsers;

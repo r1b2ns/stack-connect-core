@@ -14,6 +14,7 @@ use crate::service::capabilities::app_store_versions::AppStoreVersions;
 use crate::service::capabilities::beta_app_localizations::BetaAppLocalizations;
 use crate::service::capabilities::beta_app_review_detail::BetaAppReviewDetail;
 use crate::service::capabilities::beta_build_localizations::BetaBuildLocalizations;
+use crate::service::capabilities::beta_feedback::BetaFeedback;
 use crate::service::capabilities::beta_groups::BetaGroups;
 use crate::service::capabilities::builds::Builds;
 use crate::service::capabilities::bundle_ids::BundleIds;
@@ -72,6 +73,9 @@ pub enum Capability {
     /// ([`PlayUsers`]). Distinct from [`Capability::Users`], whose App Store
     /// shape (roles, visible apps) does not fit Google Play.
     PlayUsers,
+    /// The crash and screenshot feedback TestFlight testers sent for an app
+    /// ([`BetaFeedback`]).
+    BetaFeedback,
 }
 
 /// Internal, non-exported contract every concrete plugin implements. Kept off the
@@ -219,6 +223,13 @@ pub(crate) trait ProviderImpl: Send + Sync {
     /// The Play Users capability handle, or `None` if this provider lacks
     /// [`Capability::PlayUsers`]. Default `None` so providers opt in explicitly.
     fn play_users(&self) -> Option<Arc<PlayUsers>> {
+        None
+    }
+
+    /// The Beta Feedback capability handle, or `None` if this provider lacks
+    /// [`Capability::BetaFeedback`]. Default `None` so providers opt in
+    /// explicitly.
+    fn beta_feedback(&self) -> Option<Arc<BetaFeedback>> {
         None
     }
 
@@ -483,6 +494,16 @@ impl Provider {
     pub fn play_users(&self) -> Option<Arc<PlayUsers>> {
         self.inner
             .play_users()
+            .inspect(|handle| handle.bind_audit(self.audit.target()))
+    }
+
+    /// The Beta Feedback capability handle, or `None` when this provider does
+    /// not expose [`Capability::BetaFeedback`]. This is the discovery
+    /// mechanism: the host calls `provider.beta_feedback()` and gets `None`
+    /// when TestFlight tester feedback is unsupported.
+    pub fn beta_feedback(&self) -> Option<Arc<BetaFeedback>> {
+        self.inner
+            .beta_feedback()
             .inspect(|handle| handle.bind_audit(self.audit.target()))
     }
 

@@ -581,6 +581,7 @@ fn every_operation_name_is_documented() {
         include_str!("../service/capabilities/beta_app_localizations.rs"),
         include_str!("../service/capabilities/beta_app_review_detail.rs"),
         include_str!("../service/capabilities/beta_build_localizations.rs"),
+        include_str!("../service/capabilities/beta_feedback.rs"),
         include_str!("../service/capabilities/beta_groups.rs"),
         include_str!("../service/capabilities/builds.rs"),
         include_str!("../service/capabilities/bundle_ids.rs"),
@@ -622,8 +623,8 @@ fn every_operation_name_is_documented() {
     }
     names.sort_unstable();
     names.dedup();
-    // 122 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
-    assert_eq!(names.len(), 138, "{names:?}");
+    // 127 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
+    assert_eq!(names.len(), 143, "{names:?}");
     let missing: Vec<_> = names
         .iter()
         .filter(|name| !doc.contains(&format!("`{name}`")))

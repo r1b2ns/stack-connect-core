@@ -490,6 +490,8 @@ mod tests {
         assert!(p.certificates().is_none());
         assert!(p.profiles().is_none());
         assert!(p.analytics().is_none());
+        assert!(p.beta_feedback().is_none());
+        assert!(!p.capabilities().contains(&Capability::BetaFeedback));
     }
 
     #[test]

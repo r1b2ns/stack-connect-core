@@ -6,6 +6,7 @@
 //! with `links.next` pagination.
 
 mod auth;
+mod beta_feedback;
 mod client;
 mod normalize;
 mod provider;

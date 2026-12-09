@@ -9894,6 +9894,7 @@ impl SseDecode for crate::service::provider::Capability {
             19 => crate::service::provider::Capability::AppIcons,
             20 => crate::service::provider::Capability::ReleaseManagement,
             21 => crate::service::provider::Capability::PlayUsers,
+            22 => crate::service::provider::Capability::BetaFeedback,
             _ => unreachable!("Invalid variant for Capability: {}", inner),
         };
     }
@@ -13870,6 +13871,7 @@ impl flutter_rust_bridge::IntoDart for crate::service::provider::Capability {
             Self::AppIcons => 19.into_dart(),
             Self::ReleaseManagement => 20.into_dart(),
             Self::PlayUsers => 21.into_dart(),
+            Self::BetaFeedback => 22.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -15913,6 +15915,7 @@ impl SseEncode for crate::service::provider::Capability {
                 crate::service::provider::Capability::AppIcons => 19,
                 crate::service::provider::Capability::ReleaseManagement => 20,
                 crate::service::provider::Capability::PlayUsers => 21,
+                crate::service::provider::Capability::BetaFeedback => 22,
                 _ => {
                     unimplemented!("");
                 }

@@ -11,6 +11,7 @@ use super::auth::{
     ApiKeyOnly, AppStoreAuth, Authorize, PortalCall, RequestAuth, SessionAuth, SessionHost,
     API_KEY_BASE_URL,
 };
+use super::beta_feedback::{self, FeedbackKind, FeedbackPage};
 use crate::audit::{self, NetworkAuditCredentialKind};
 use crate::auth::apple_session::transport::decode_session_body;
 use crate::auth::es256::AppStoreAuthenticator;
@@ -20,10 +21,11 @@ use crate::domain::{
     AnalyticsReportRequestsPage, AnalyticsReportSegment, AnalyticsReportSegmentsPage,
     AnalyticsReportsPage, AppCategoryInfo, AppInfo, AppInfoDetails, AppInfoLocalizationInfo,
     AppReviewDetailInfo, AppStoreLocalizationInfo, AppStoreVersionInfo, BetaAppLocalizationInfo,
-    BetaAppReviewDetailInfo, BetaBuildLocalizationInfo, BetaGroupInfo, BetaTesterInfo,
-    BuildDetailInfo, BuildInfo, BuildsPage, BundleIdCapabilityInfo, BundleIdInfo, CertificateInfo,
-    CustomerReview, CustomerReviewsPage, DeviceInfo, PhasedReleaseInfo, ProvisioningProfileInfo,
-    ReviewResponse, ReviewSubmission, ScreenshotInfo, ScreenshotSetInfo, TeamMemberInfo, UserInfo,
+    BetaAppReviewDetailInfo, BetaBuildLocalizationInfo, BetaFeedbackInfo, BetaGroupInfo,
+    BetaScreenshotFeedbackInfo, BetaTesterInfo, BuildDetailInfo, BuildInfo, BuildsPage,
+    BundleIdCapabilityInfo, BundleIdInfo, CertificateInfo, CustomerReview, CustomerReviewsPage,
+    DeviceInfo, PhasedReleaseInfo, ProvisioningProfileInfo, ReviewResponse, ReviewSubmission,
+    ScreenshotInfo, ScreenshotSetInfo, TeamMemberInfo, UserInfo,
 };
 use crate::error::StackError;
 use crate::http_debug::{render_response, send_unbuffered, SessionRedactingLogger};
@@ -8017,6 +8019,147 @@ impl AppStoreClient {
             });
         }
         Ok(body)
+    }
+}
+
+/// TestFlight tester feedback (see [`beta_feedback`] for the wire shapes). On
+/// the same paths with an API key and, through iris, with a web session.
+impl AppStoreClient {
+    /// Lists the screenshot feedback of `app_id`, newest first, at most
+    /// `limit`.
+    ///
+    /// `GET /v1/apps/{app_id}/betaFeedbackScreenshotSubmissions\
+    /// ?include=build,tester&sort=-createdDate&limit={min(limit, 200)}`,
+    /// following `links.next` until `limit` submissions are read. `limit` `0`
+    /// returns an empty list without a request.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403,
+    /// [`StackError::Http`] on any other non-2xx page, [`StackError::Decode`]
+    /// on a body that is not a JSON:API document, or [`StackError::Network`]
+    /// on transport failure.
+    pub(crate) async fn fetch_screenshot_feedback(
+        &self,
+        app_id: &str,
+        limit: u32,
+    ) -> Result<Vec<BetaScreenshotFeedbackInfo>, StackError> {
+        self.fetch_feedback(
+            app_id,
+            FeedbackKind::Screenshot,
+            limit,
+            beta_feedback::parse_screenshot_page,
+        )
+        .await
+    }
+
+    /// Lists the crash feedback of `app_id`, newest first, at most `limit`.
+    /// `GET /v1/apps/{app_id}/betaFeedbackCrashSubmissions` with the same query
+    /// and paging as [`Self::fetch_screenshot_feedback`].
+    ///
+    /// # Errors
+    /// As [`Self::fetch_screenshot_feedback`].
+    pub(crate) async fn fetch_crash_feedback(
+        &self,
+        app_id: &str,
+        limit: u32,
+    ) -> Result<Vec<BetaFeedbackInfo>, StackError> {
+        self.fetch_feedback(
+            app_id,
+            FeedbackKind::Crash,
+            limit,
+            beta_feedback::parse_crash_page,
+        )
+        .await
+    }
+
+    async fn fetch_feedback<T>(
+        &self,
+        app_id: &str,
+        kind: FeedbackKind,
+        limit: u32,
+        parse: fn(&str) -> Result<FeedbackPage<T>, StackError>,
+    ) -> Result<Vec<T>, StackError> {
+        let wanted = usize::try_from(limit).unwrap_or(usize::MAX);
+        let mut items = Vec::new();
+        let mut next_url = (wanted > 0)
+            .then(|| beta_feedback::first_page_url(&self.base_url, app_id, kind, limit));
+
+        while let Some(url) = next_url {
+            let body = self.get_page(&url).await?;
+            let page = parse(&body)?;
+            items.extend(page.items);
+            // `links.next` is an absolute URL; follow it verbatim until absent
+            // or until enough submissions are read.
+            next_url = page.next.filter(|_| items.len() < wanted);
+        }
+
+        items.truncate(wanted);
+        Ok(items)
+    }
+
+    /// The crash log text of the crash feedback `submission_id`, `None` when
+    /// the log has no text.
+    ///
+    /// `GET /v1/betaFeedbackCrashSubmissions/{submission_id}/crashLog`.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403,
+    /// [`StackError::Http`] on any other non-2xx response, [`StackError::Decode`]
+    /// on malformed JSON, or [`StackError::Network`] on transport failure.
+    pub(crate) async fn fetch_crash_log(
+        &self,
+        submission_id: &str,
+    ) -> Result<Option<String>, StackError> {
+        let url = format!(
+            "{}/v1/{}/{submission_id}/crashLog",
+            self.base_url,
+            FeedbackKind::Crash.resource_type()
+        );
+        let body = self.get_page(&url).await?;
+        beta_feedback::parse_crash_log(&body)
+    }
+
+    /// Deletes the screenshot feedback `submission_id`:
+    /// `DELETE /v1/betaFeedbackScreenshotSubmissions/{submission_id}`.
+    ///
+    /// # Errors
+    /// As [`Self::delete_beta_group`].
+    pub(crate) async fn delete_screenshot_feedback(
+        &self,
+        submission_id: &str,
+    ) -> Result<(), StackError> {
+        self.delete_feedback(FeedbackKind::Screenshot, submission_id)
+            .await
+    }
+
+    /// Deletes the crash feedback `submission_id`:
+    /// `DELETE /v1/betaFeedbackCrashSubmissions/{submission_id}`.
+    ///
+    /// # Errors
+    /// As [`Self::delete_beta_group`].
+    pub(crate) async fn delete_crash_feedback(
+        &self,
+        submission_id: &str,
+    ) -> Result<(), StackError> {
+        self.delete_feedback(FeedbackKind::Crash, submission_id)
+            .await
+    }
+
+    async fn delete_feedback(
+        &self,
+        kind: FeedbackKind,
+        submission_id: &str,
+    ) -> Result<(), StackError> {
+        let url = format!(
+            "{}/v1/{}/{submission_id}",
+            self.base_url,
+            kind.resource_type()
+        );
+        let token = self.auth.credential().await?;
+        let (status, body) = self
+            .send_and_read(self.http.delete(&url).authorize(&token))
+            .await?;
+        success_body(status, body).map(|_| ())
     }
 }
 
@@ -16663,6 +16806,362 @@ mod tests {
         assert!(matches!(err, StackError::Unsupported { .. }));
     }
 
+    /// TestFlight tester feedback. Every test runs with the suite's client, so
+    /// `just test-session-mode` replays them over a web session; the explicit
+    /// session tests live in [`session_mode`].
+    mod beta_feedback_requests {
+        use super::*;
+        use wiremock::matchers::query_param_is_missing;
+
+        fn crash_page(ids: &[&str], next: Option<String>) -> serde_json::Value {
+            let data: Vec<_> = ids
+                .iter()
+                .map(|id| serde_json::json!({ "type": "betaFeedbackCrashSubmissions", "id": id }))
+                .collect();
+            serde_json::json!({ "data": data, "links": { "next": next } })
+        }
+
+        #[tokio::test]
+        async fn screenshot_feedback_asks_for_newest_first_with_build_and_tester() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackScreenshotSubmissions"))
+                .and(query_param("include", "build,tester"))
+                .and(query_param("sort", "-createdDate"))
+                .and(query_param("limit", "50"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [{
+                        "type": "betaFeedbackScreenshotSubmissions",
+                        "id": "ss-1",
+                        "attributes": {
+                            "createdDate": "2026-12-08T10:00:00.000-08:00",
+                            "comment": "Button is cut off",
+                            "deviceModel": "iPhone15,3",
+                            "osVersion": "18.1",
+                            "batteryPercentage": 54,
+                            "screenshots": [{
+                                "url": "https://feedback.example.com/a.jpg?sig=1",
+                                "width": 1179,
+                                "height": 2556,
+                                "expirationDate": "2026-12-09T10:00:00.000-08:00"
+                            }]
+                        },
+                        "relationships": {
+                            "build": { "data": { "type": "builds", "id": "b-1" } },
+                            "tester": { "data": { "type": "betaTesters", "id": "t-1" } }
+                        }
+                    }],
+                    "included": [
+                        { "type": "builds", "id": "b-1", "attributes": { "version": "311" } },
+                        { "type": "betaTesters", "id": "t-1", "attributes": {
+                            "firstName": "Ada", "lastName": "Lovelace", "email": "ada@example.com" } }
+                    ],
+                    "links": {}
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let items = client(server.uri())
+                .fetch_screenshot_feedback("app-1", 50)
+                .await
+                .unwrap();
+
+            assert_eq!(items.len(), 1);
+            let item = &items[0];
+            assert_eq!(item.feedback.id, "ss-1");
+            assert_eq!(item.feedback.comment.as_deref(), Some("Button is cut off"));
+            assert_eq!(item.feedback.email.as_deref(), Some("ada@example.com"));
+            assert_eq!(item.feedback.tester_first_name.as_deref(), Some("Ada"));
+            assert_eq!(item.feedback.tester_last_name.as_deref(), Some("Lovelace"));
+            assert_eq!(item.feedback.build_id.as_deref(), Some("b-1"));
+            assert_eq!(item.feedback.build_number.as_deref(), Some("311"));
+            assert_eq!(item.feedback.battery_percentage, Some(54));
+            assert_eq!(item.screenshots.len(), 1);
+            assert_eq!(
+                item.screenshots[0].url,
+                "https://feedback.example.com/a.jpg?sig=1"
+            );
+            assert_eq!(
+                item.screenshots[0].expiration_date.as_deref(),
+                Some("2026-12-09T10:00:00.000-08:00")
+            );
+            // Only the list was requested: the screenshots are passed through,
+            // never downloaded.
+            assert_eq!(server.received_requests().await.unwrap().len(), 1);
+        }
+
+        #[tokio::test]
+        async fn crash_feedback_lists_the_crash_submissions_of_the_app() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .and(query_param("include", "build,tester"))
+                .and(query_param("sort", "-createdDate"))
+                .and(query_param("limit", "20"))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(crash_page(&["c-2", "c-1"], None)),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let items = client(server.uri())
+                .fetch_crash_feedback("app-1", 20)
+                .await
+                .unwrap();
+            let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+            assert_eq!(ids, ["c-2", "c-1"]);
+        }
+
+        #[tokio::test]
+        async fn follows_next_pages_until_the_limit_and_truncates_to_it() {
+            let server = MockServer::start().await;
+            let next = format!(
+                "{}/v1/apps/app-1/betaFeedbackCrashSubmissions?cursor=Mg&limit=2",
+                server.uri()
+            );
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .and(query_param("sort", "-createdDate"))
+                .and(query_param("limit", "3"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(crash_page(&["c-4", "c-3"], Some(next))),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .and(query_param("cursor", "Mg"))
+                .and(query_param_is_missing("sort"))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(crash_page(&["c-2", "c-1"], None)),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let items = client(server.uri())
+                .fetch_crash_feedback("app-1", 3)
+                .await
+                .unwrap();
+            let ids: Vec<&str> = items.iter().map(|i| i.id.as_str()).collect();
+            assert_eq!(ids, ["c-4", "c-3", "c-2"]);
+        }
+
+        #[tokio::test]
+        async fn stops_paging_once_the_limit_is_read() {
+            let server = MockServer::start().await;
+            let next = format!(
+                "{}/v1/apps/app-1/betaFeedbackCrashSubmissions?cursor=Mg",
+                server.uri()
+            );
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .and(query_param("limit", "2"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(crash_page(&["c-4", "c-3"], Some(next))),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(query_param("cursor", "Mg"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(crash_page(&[], None)))
+                .expect(0)
+                .mount(&server)
+                .await;
+
+            let items = client(server.uri())
+                .fetch_crash_feedback("app-1", 2)
+                .await
+                .unwrap();
+            assert_eq!(items.len(), 2);
+        }
+
+        #[tokio::test]
+        async fn a_limit_above_the_api_maximum_asks_for_full_pages() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackScreenshotSubmissions"))
+                .and(query_param("limit", "200"))
+                .respond_with(
+                    ResponseTemplate::new(200)
+                        .set_body_json(serde_json::json!({ "data": [], "links": {} })),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let items = client(server.uri())
+                .fetch_screenshot_feedback("app-1", 1000)
+                .await
+                .unwrap();
+            assert!(items.is_empty());
+        }
+
+        #[tokio::test]
+        async fn a_zero_limit_returns_nothing_without_a_request() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(500))
+                .expect(0)
+                .mount(&server)
+                .await;
+
+            let c = client(server.uri());
+            assert!(c.fetch_crash_feedback("app-1", 0).await.unwrap().is_empty());
+            assert!(c
+                .fetch_screenshot_feedback("app-1", 0)
+                .await
+                .unwrap()
+                .is_empty());
+        }
+
+        #[tokio::test]
+        async fn a_failed_list_is_http_and_pending_agreements_is_surfaced() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .respond_with(ResponseTemplate::new(404).set_body_string("not found"))
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/betaFeedbackScreenshotSubmissions"))
+                .respond_with(ResponseTemplate::new(403).set_body_json(serde_json::json!({
+                    "errors": [{
+                        "status": "403",
+                        "code": "FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED",
+                        "title": "A required agreement is missing or has expired.",
+                        "detail": "This request requires an in-effect agreement."
+                    }]
+                })))
+                .mount(&server)
+                .await;
+
+            let c = client(server.uri());
+            let err = c.fetch_crash_feedback("app-1", 10).await.unwrap_err();
+            assert!(
+                matches!(err, StackError::Http { status: 404, .. }),
+                "{err:?}"
+            );
+            let err = c.fetch_screenshot_feedback("app-1", 10).await.unwrap_err();
+            assert!(
+                matches!(err, StackError::PendingAgreements { .. }),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn a_malformed_list_body_is_a_decode_error() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .respond_with(ResponseTemplate::new(200).set_body_string("<html>oops</html>"))
+                .mount(&server)
+                .await;
+
+            let err = client(server.uri())
+                .fetch_crash_feedback("app-1", 10)
+                .await
+                .unwrap_err();
+            assert!(matches!(err, StackError::Decode { .. }), "{err:?}");
+        }
+
+        #[tokio::test]
+        async fn crash_log_reads_the_log_text_of_the_submission() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/betaFeedbackCrashSubmissions/c-1/crashLog"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": {
+                        "type": "betaCrashLogs",
+                        "id": "log-1",
+                        "attributes": { "logText": "Exception Type: EXC_CRASH (SIGABRT)" }
+                    },
+                    "links": { "self": "https://example.com" }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let log = client(server.uri()).fetch_crash_log("c-1").await.unwrap();
+            assert_eq!(log.as_deref(), Some("Exception Type: EXC_CRASH (SIGABRT)"));
+        }
+
+        #[tokio::test]
+        async fn a_missing_crash_log_is_http_404() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/betaFeedbackCrashSubmissions/c-1/crashLog"))
+                .respond_with(ResponseTemplate::new(404).set_body_string("{}"))
+                .mount(&server)
+                .await;
+
+            let err = client(server.uri())
+                .fetch_crash_log("c-1")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(err, StackError::Http { status: 404, .. }),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn deletes_each_kind_on_its_own_path() {
+            let server = MockServer::start().await;
+            Mock::given(method("DELETE"))
+                .and(path("/v1/betaFeedbackScreenshotSubmissions/ss-1"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path("/v1/betaFeedbackCrashSubmissions/c-1"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let c = client(server.uri());
+            c.delete_screenshot_feedback("ss-1").await.unwrap();
+            c.delete_crash_feedback("c-1").await.unwrap();
+        }
+
+        #[tokio::test]
+        async fn a_refused_delete_is_http_or_pending_agreements() {
+            let server = MockServer::start().await;
+            Mock::given(method("DELETE"))
+                .and(path("/v1/betaFeedbackCrashSubmissions/c-1"))
+                .respond_with(ResponseTemplate::new(409).set_body_string("conflict"))
+                .mount(&server)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path("/v1/betaFeedbackScreenshotSubmissions/ss-1"))
+                .respond_with(
+                    ResponseTemplate::new(403)
+                        .set_body_string("A required agreement is missing or has expired."),
+                )
+                .mount(&server)
+                .await;
+
+            let c = client(server.uri());
+            let err = c.delete_crash_feedback("c-1").await.unwrap_err();
+            assert!(
+                matches!(err, StackError::Http { status: 409, .. }),
+                "{err:?}"
+            );
+            let err = c.delete_screenshot_feedback("ss-1").await.unwrap_err();
+            assert!(
+                matches!(err, StackError::PendingAgreements { .. }),
+                "{err:?}"
+            );
+        }
+    }
+
     /// The client in Apple ID web session mode (see [`super::super::auth`]),
     /// against the mock server: iris paths, session headers, CSRF tokens,
     /// cookie write-back, team selection, expiry and the unsupported
@@ -16773,6 +17272,100 @@ mod tests {
                 request.headers.get("cookie").unwrap().to_str().unwrap(),
                 format!("myacinfo={SESSION_COOKIE}")
             );
+        }
+
+        #[tokio::test]
+        async fn beta_feedback_goes_through_iris_with_the_session_and_no_bearer() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path(
+                    "/iris/v1/apps/app-1/betaFeedbackScreenshotSubmissions",
+                ))
+                .and(query_param("include", "build,tester"))
+                .and(query_param("sort", "-createdDate"))
+                .and(header("x-csrf-itc", "[asc-ui]"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [{
+                        "type": "betaFeedbackScreenshotSubmissions",
+                        "id": "ss-1",
+                        "attributes": { "screenshots": [{
+                            "url": "https://feedback-images.example.com/ss-1.jpg?sig=x",
+                            "width": 1, "height": 2
+                        }] }
+                    }],
+                    "links": {}
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/iris/v1/apps/app-1/betaFeedbackCrashSubmissions"))
+                .and(header("x-csrf-itc", "[asc-ui]"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [{ "type": "betaFeedbackCrashSubmissions", "id": "c-1" }]
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/iris/v1/betaFeedbackCrashSubmissions/c-1/crashLog"))
+                .and(header("x-csrf-itc", "[asc-ui]"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": { "type": "betaCrashLogs", "id": "l", "attributes": { "logText": "trace" } }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path("/iris/v1/betaFeedbackScreenshotSubmissions/ss-1"))
+                .and(header("x-csrf-itc", "[asc-ui]"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("DELETE"))
+                .and(path("/iris/v1/betaFeedbackCrashSubmissions/c-1"))
+                .and(header("x-csrf-itc", "[asc-ui]"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&server)
+                .await;
+            let auth = SessionAuth::new(
+                "acct-1".into(),
+                TEAM,
+                session(&server.uri(), Some(TEAM)),
+                noop_store(),
+            );
+            let client = AppStoreClient::with_session(auth);
+
+            let screenshots = client.fetch_screenshot_feedback("app-1", 10).await.unwrap();
+            assert_eq!(
+                screenshots[0].screenshots[0].url,
+                "https://feedback-images.example.com/ss-1.jpg?sig=x"
+            );
+            let crashes = client.fetch_crash_feedback("app-1", 10).await.unwrap();
+            assert_eq!(crashes[0].id, "c-1");
+            assert_eq!(
+                client.fetch_crash_log("c-1").await.unwrap().as_deref(),
+                Some("trace")
+            );
+            client.delete_screenshot_feedback("ss-1").await.unwrap();
+            client.delete_crash_feedback("c-1").await.unwrap();
+
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(requests.len(), 5);
+            for request in &requests {
+                assert!(
+                    request.url.path().starts_with("/iris/v1/"),
+                    "{}",
+                    request.url
+                );
+                assert!(request.headers.get("authorization").is_none());
+                assert_eq!(
+                    request.headers.get("cookie").unwrap().to_str().unwrap(),
+                    format!("myacinfo={SESSION_COOKIE}")
+                );
+            }
         }
 
         #[tokio::test]
