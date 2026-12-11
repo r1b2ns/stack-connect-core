@@ -6,6 +6,9 @@ use super::auth::SessionAuth;
 use super::client::AppStoreClient;
 use super::stores::AppStoreStores;
 use crate::auth::es256::{AppStoreAuthenticator, KeyScope};
+use crate::domain::webhooks::{
+    BuildUploadInfo, WebhookCreate, WebhookDeliveryInfo, WebhookInfo, WebhookUpdate,
+};
 use crate::domain::{
     AccessibilityDeclarationInfo, AnalyticsReportData, AnalyticsReportInstancesPage,
     AnalyticsReportRequest, AnalyticsReportRequestsPage, AnalyticsReportSegmentsPage,
@@ -45,6 +48,7 @@ use crate::service::capabilities::profiles::{Profiles, ProfilesImpl};
 use crate::service::capabilities::reviews::{Reviews, ReviewsImpl};
 use crate::service::capabilities::stores::StoresImpl;
 use crate::service::capabilities::users::{Users, UsersImpl};
+use crate::service::capabilities::webhooks::{Webhooks, WebhooksImpl};
 use crate::service::kind::ServiceKind;
 use crate::service::provider::{Capability, ProviderImpl};
 
@@ -96,7 +100,7 @@ impl AppStoreProvider {
 /// with a session through the Developer Portal; only renaming and deleting a
 /// bundle id are not (those two calls fail with [`StackError::Unsupported`]
 /// while [`Capability::BundleIds`] stays listed).
-const API_KEY_ONLY_CAPABILITIES: [Capability; 1] = [Capability::Analytics];
+const API_KEY_ONLY_CAPABILITIES: [Capability; 2] = [Capability::Analytics, Capability::Webhooks];
 
 #[async_trait]
 impl ProviderImpl for AppStoreProvider {
@@ -124,6 +128,7 @@ impl ProviderImpl for AppStoreProvider {
             Capability::Analytics,
             Capability::AppIcons,
             Capability::BetaFeedback,
+            Capability::Webhooks,
         ];
         if self.client.is_web_session() {
             all.retain(|c| !API_KEY_ONLY_CAPABILITIES.contains(c));
@@ -251,6 +256,75 @@ impl ProviderImpl for AppStoreProvider {
         Some(BetaFeedback::new(Box::new(AppStoreBetaFeedback {
             client: Arc::clone(&self.client),
         })))
+    }
+
+    fn webhooks(&self) -> Option<Arc<Webhooks>> {
+        Some(Webhooks::new(Box::new(AppStoreWebhooks {
+            client: Arc::clone(&self.client),
+        })))
+    }
+}
+
+/// App Store Connect implementation of the [`WebhooksImpl`] capability
+/// contract. Holds the shared [`AppStoreClient`]; with an Apple ID web
+/// session every call fails with [`StackError::Unsupported`].
+struct AppStoreWebhooks {
+    client: Arc<AppStoreClient>,
+}
+
+#[async_trait]
+impl WebhooksImpl for AppStoreWebhooks {
+    async fn fetch_webhooks(&self, app_id: String) -> Result<Vec<WebhookInfo>, StackError> {
+        self.client.fetch_webhooks(&app_id).await
+    }
+
+    async fn fetch_webhook(&self, webhook_id: String) -> Result<WebhookInfo, StackError> {
+        self.client.fetch_webhook(&webhook_id).await
+    }
+
+    async fn create_webhook(&self, create: WebhookCreate) -> Result<WebhookInfo, StackError> {
+        self.client.create_webhook(&create).await
+    }
+
+    async fn update_webhook(
+        &self,
+        webhook_id: String,
+        update: WebhookUpdate,
+    ) -> Result<WebhookInfo, StackError> {
+        self.client.update_webhook(&webhook_id, &update).await
+    }
+
+    async fn delete_webhook(&self, webhook_id: String) -> Result<(), StackError> {
+        self.client.delete_webhook(&webhook_id).await
+    }
+
+    async fn ping_webhook(&self, webhook_id: String) -> Result<String, StackError> {
+        self.client.ping_webhook(&webhook_id).await
+    }
+
+    async fn fetch_webhook_deliveries(
+        &self,
+        webhook_id: String,
+        created_since: String,
+        limit: u32,
+    ) -> Result<Vec<WebhookDeliveryInfo>, StackError> {
+        self.client
+            .fetch_webhook_deliveries(&webhook_id, &created_since, limit)
+            .await
+    }
+
+    async fn redeliver_webhook_delivery(
+        &self,
+        delivery_id: String,
+    ) -> Result<WebhookDeliveryInfo, StackError> {
+        self.client.redeliver_webhook_delivery(&delivery_id).await
+    }
+
+    async fn fetch_build_upload(
+        &self,
+        build_upload_id: String,
+    ) -> Result<BuildUploadInfo, StackError> {
+        self.client.fetch_build_upload(&build_upload_id).await
     }
 }
 
@@ -1477,7 +1551,8 @@ mod tests {
                 Capability::Profiles,
                 Capability::Analytics,
                 Capability::AppIcons,
-                Capability::BetaFeedback
+                Capability::BetaFeedback,
+                Capability::Webhooks
             ]
         );
     }
@@ -1633,6 +1708,154 @@ mod tests {
         // `Some`.
         assert!(provider().app_icons().is_some());
         assert!(provider().capabilities().contains(&Capability::AppIcons));
+    }
+
+    #[test]
+    fn exposes_webhooks_capability_handle() {
+        assert!(provider().webhooks().is_some());
+        assert!(provider().capabilities().contains(&Capability::Webhooks));
+    }
+
+    #[tokio::test]
+    async fn webhooks_handle_delegates_every_call_to_the_client() {
+        let server = MockServer::start().await;
+        let hook = serde_json::json!({
+            "data": { "type": "webhooks", "id": "wh-1", "attributes": { "enabled": true } }
+        });
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1/webhooks"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [hook["data"].clone()]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/webhooks/wh-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(hook.clone()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/webhooks"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(hook.clone()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path("/v1/webhooks/wh-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(hook.clone()))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path("/v1/webhooks/wh-1"))
+            .respond_with(ResponseTemplate::new(204))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/webhookPings"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "data": { "type": "webhookPings", "id": "p-1" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/webhooks/wh-1/deliveries"))
+            .and(query_param(
+                "filter[createdDateGreaterThanOrEqualTo]",
+                "2026-12-10",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": [{ "type": "webhookDeliveries", "id": "d-1" }]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/v1/webhookDeliveries"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "data": { "type": "webhookDeliveries", "id": "d-2" }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/buildUploads/bu-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": { "type": "buildUploads", "id": "bu-1",
+                          "attributes": { "cfBundleVersion": "7" } }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
+        let p = AppStoreProvider {
+            client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
+        };
+        let webhooks = p.webhooks().unwrap();
+
+        assert_eq!(
+            webhooks.fetch_webhooks("app-1".into()).await.unwrap()[0].id,
+            "wh-1"
+        );
+        assert_eq!(
+            webhooks.fetch_webhook("wh-1".into()).await.unwrap().id,
+            "wh-1"
+        );
+        let created = webhooks
+            .create_webhook(WebhookCreate {
+                app_id: "app-1".into(),
+                name: "StackConnect".into(),
+                url: "https://relay.example.com/asc/h".into(),
+                secret: "s".into(),
+                event_types: vec![],
+                enabled: true,
+            })
+            .await
+            .unwrap();
+        assert_eq!(created.app_id.as_deref(), Some("app-1"));
+        webhooks
+            .update_webhook(
+                "wh-1".into(),
+                WebhookUpdate {
+                    enabled: Some(true),
+                    ..WebhookUpdate::default()
+                },
+            )
+            .await
+            .unwrap();
+        webhooks.delete_webhook("wh-1".into()).await.unwrap();
+        assert_eq!(webhooks.ping_webhook("wh-1".into()).await.unwrap(), "p-1");
+        let deliveries = webhooks
+            .fetch_webhook_deliveries("wh-1".into(), "2026-12-10".into(), 20)
+            .await
+            .unwrap();
+        assert_eq!(deliveries[0].id, "d-1");
+        assert_eq!(
+            webhooks
+                .redeliver_webhook_delivery("d-1".into())
+                .await
+                .unwrap()
+                .id,
+            "d-2"
+        );
+        assert_eq!(
+            webhooks
+                .fetch_build_upload("bu-1".into())
+                .await
+                .unwrap()
+                .build_number
+                .as_deref(),
+            Some("7")
+        );
     }
 
     #[test]

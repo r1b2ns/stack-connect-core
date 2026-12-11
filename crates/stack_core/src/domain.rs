@@ -1,4 +1,5 @@
 pub(crate) mod stores;
+pub(crate) mod webhooks;
 
 /// A decrypted (or to-be-encrypted) `.scexport` account export, in the shape the
 /// Dart host consumes. `credentials` is keyed by the host's *schema* keys — for

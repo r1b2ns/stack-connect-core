@@ -12,9 +12,13 @@ use super::auth::{
     API_KEY_BASE_URL,
 };
 use super::beta_feedback::{self, FeedbackKind, FeedbackPage};
+use super::webhooks;
 use crate::audit::{self, NetworkAuditCredentialKind};
 use crate::auth::apple_session::transport::decode_session_body;
 use crate::auth::es256::AppStoreAuthenticator;
+use crate::domain::webhooks::{
+    BuildUploadInfo, WebhookCreate, WebhookDeliveryInfo, WebhookInfo, WebhookUpdate,
+};
 use crate::domain::{
     AccessibilityDeclarationInfo, AgeRatingDeclarationInfo, AnalyticsReport, AnalyticsReportData,
     AnalyticsReportInstance, AnalyticsReportInstancesPage, AnalyticsReportRequest,
@@ -8160,6 +8164,201 @@ impl AppStoreClient {
             .send_and_read(self.http.delete(&url).authorize(&token))
             .await?;
         success_body(status, body).map(|_| ())
+    }
+}
+
+/// App Store Connect webhooks (see [`webhooks`] for the wire shapes). API key
+/// only: with a web session every call fails with [`StackError::Unsupported`]
+/// before any request ([`ApiKeyOnly::Webhooks`]).
+impl AppStoreClient {
+    /// Sends one webhook request with the API key and returns the body of a
+    /// 2xx.
+    ///
+    /// # Errors
+    /// [`StackError::Unsupported`] with a web session (no request);
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403;
+    /// [`StackError::Webhook`] on the failures [`webhooks::error_for`] types
+    /// (409 too many webhooks / invalid attribute, 401, 403, 404, 429, 5xx);
+    /// [`StackError::Http`] on any other non-2xx; [`StackError::Network`] on
+    /// transport failure.
+    async fn webhook_call(
+        &self,
+        method: reqwest::Method,
+        url: &str,
+        request_body: Option<&serde_json::Value>,
+    ) -> Result<String, StackError> {
+        self.auth.require_api_key(ApiKeyOnly::Webhooks)?;
+        let token = self.auth.credential().await?;
+        let mut builder = self.http.request(method, url).authorize(&token);
+        if let Some(request_body) = request_body {
+            builder = builder.json(request_body);
+        }
+        let (status, body) = self.send_and_read(builder).await?;
+        if status.is_success() {
+            return Ok(body);
+        }
+        if let Some(err) = pending_agreements_error(status.as_u16(), &body) {
+            return Err(err);
+        }
+        Err(webhooks::error_for(status.as_u16(), body))
+    }
+
+    /// Lists every webhook of `app_id`: `GET /v1/apps/{app_id}/webhooks`,
+    /// following `links.next` until exhausted.
+    ///
+    /// # Errors
+    /// As [`Self::webhook_call`], plus [`StackError::Decode`] on a body that
+    /// is not a JSON:API document.
+    pub(crate) async fn fetch_webhooks(
+        &self,
+        app_id: &str,
+    ) -> Result<Vec<WebhookInfo>, StackError> {
+        let mut items = Vec::new();
+        let mut next_url = Some(webhooks::app_webhooks_url(&self.base_url, app_id));
+        while let Some(url) = next_url {
+            let body = self.webhook_call(reqwest::Method::GET, &url, None).await?;
+            let page = webhooks::parse_webhooks_page(&body, app_id)?;
+            items.extend(page.items);
+            next_url = page.next;
+        }
+        Ok(items)
+    }
+
+    /// Reads one webhook: `GET /v1/webhooks/{webhook_id}`.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn fetch_webhook(&self, webhook_id: &str) -> Result<WebhookInfo, StackError> {
+        let url = webhooks::webhook_url(&self.base_url, webhook_id);
+        let body = self.webhook_call(reqwest::Method::GET, &url, None).await?;
+        webhooks::parse_webhook(&body, None)
+    }
+
+    /// Creates a webhook: `POST /v1/webhooks` with every attribute and the
+    /// `app` relationship. The answer omits the secret and the app, so the
+    /// returned record's `app_id` is `create.app_id`.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn create_webhook(
+        &self,
+        create: &WebhookCreate,
+    ) -> Result<WebhookInfo, StackError> {
+        let url = format!("{}/v1/webhooks", self.base_url);
+        let request_body = webhooks::create_body(create);
+        let body = self
+            .webhook_call(reqwest::Method::POST, &url, Some(&request_body))
+            .await?;
+        webhooks::parse_webhook(&body, Some(&create.app_id))
+    }
+
+    /// Changes the attributes `update` sets: `PATCH /v1/webhooks/{webhook_id}`.
+    /// An empty `update` sends nothing and reads the webhook instead
+    /// ([`Self::fetch_webhook`]).
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn update_webhook(
+        &self,
+        webhook_id: &str,
+        update: &WebhookUpdate,
+    ) -> Result<WebhookInfo, StackError> {
+        if update.is_empty() {
+            return self.fetch_webhook(webhook_id).await;
+        }
+        let url = webhooks::webhook_url(&self.base_url, webhook_id);
+        let request_body = webhooks::update_body(webhook_id, update);
+        let body = self
+            .webhook_call(reqwest::Method::PATCH, &url, Some(&request_body))
+            .await?;
+        webhooks::parse_webhook(&body, None)
+    }
+
+    /// Deletes a webhook: `DELETE /v1/webhooks/{webhook_id}`.
+    ///
+    /// # Errors
+    /// As [`Self::webhook_call`].
+    pub(crate) async fn delete_webhook(&self, webhook_id: &str) -> Result<(), StackError> {
+        let url = webhooks::webhook_url(&self.base_url, webhook_id);
+        self.webhook_call(reqwest::Method::DELETE, &url, None)
+            .await
+            .map(|_| ())
+    }
+
+    /// Sends a test event to a webhook: `POST /v1/webhookPings`. Returns the
+    /// ping's id. App Store Connect accepts a ping to a disabled webhook and
+    /// drops it.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn ping_webhook(&self, webhook_id: &str) -> Result<String, StackError> {
+        let url = format!("{}/v1/webhookPings", self.base_url);
+        let request_body = webhooks::ping_body(webhook_id);
+        let body = self
+            .webhook_call(reqwest::Method::POST, &url, Some(&request_body))
+            .await?;
+        webhooks::parse_created_id(&body, "webhook ping")
+    }
+
+    /// Lists the deliveries of a webhook created at or after `created_since`
+    /// (ISO8601 date or date-time), at most `limit`, in App Store Connect's
+    /// order: `GET /v1/webhooks/{id}/deliveries\
+    /// ?filter[createdDateGreaterThanOrEqualTo]=…&limit={min(limit, 200)}`,
+    /// following `links.next` until `limit` deliveries are read. `limit` `0`
+    /// returns an empty list without a request.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`]; a malformed `created_since` is App Store
+    /// Connect's 400 ([`StackError::Http`]).
+    pub(crate) async fn fetch_webhook_deliveries(
+        &self,
+        webhook_id: &str,
+        created_since: &str,
+        limit: u32,
+    ) -> Result<Vec<WebhookDeliveryInfo>, StackError> {
+        let wanted = usize::try_from(limit).unwrap_or(usize::MAX);
+        let mut items = Vec::new();
+        let mut next_url = (wanted > 0).then(|| {
+            webhooks::deliveries_first_page_url(&self.base_url, webhook_id, created_since, limit)
+        });
+        while let Some(url) = next_url {
+            let body = self.webhook_call(reqwest::Method::GET, &url, None).await?;
+            let page = webhooks::parse_deliveries_page(&body)?;
+            items.extend(page.items);
+            next_url = page.next.filter(|_| items.len() < wanted);
+        }
+        items.truncate(wanted);
+        Ok(items)
+    }
+
+    /// Resends a delivery: `POST /v1/webhookDeliveries` naming it as the
+    /// `template`. Returns the new delivery record.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn redeliver_webhook_delivery(
+        &self,
+        delivery_id: &str,
+    ) -> Result<WebhookDeliveryInfo, StackError> {
+        let url = format!("{}/v1/webhookDeliveries", self.base_url);
+        let request_body = webhooks::redeliver_body(delivery_id);
+        let body = self
+            .webhook_call(reqwest::Method::POST, &url, Some(&request_body))
+            .await?;
+        webhooks::parse_delivery(&body)
+    }
+
+    /// Reads a build upload: `GET /v1/buildUploads/{build_upload_id}`.
+    ///
+    /// # Errors
+    /// As [`Self::fetch_webhooks`].
+    pub(crate) async fn fetch_build_upload(
+        &self,
+        build_upload_id: &str,
+    ) -> Result<BuildUploadInfo, StackError> {
+        let url = webhooks::build_upload_url(&self.base_url, build_upload_id);
+        let body = self.webhook_call(reqwest::Method::GET, &url, None).await?;
+        webhooks::parse_build_upload(&body)
     }
 }
 
@@ -16804,6 +17003,611 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, StackError::Unsupported { .. }));
+    }
+
+    /// App Store Connect webhooks. API key only, so every test builds an
+    /// API-key client whatever `STACK_CORE_TEST_APPSTORE_AUTH` says; the web
+    /// session refusal is tested explicitly.
+    mod webhook_requests {
+        use super::*;
+        use crate::domain::webhooks::{WebhookDeliveryState, WebhookEventType};
+        use crate::error::WebhookErrorReason;
+        use wiremock::matchers::{body_json, header, query_param_is_missing};
+
+        fn webhook_doc(id: &str, enabled: bool) -> serde_json::Value {
+            serde_json::json!({
+                "data": {
+                    "type": "webhooks",
+                    "id": id,
+                    "attributes": {
+                        "name": "StackConnect",
+                        "url": "https://relay.example.com/asc/h1",
+                        "enabled": enabled,
+                        "eventTypes": ["APP_STORE_VERSION_APP_VERSION_STATE_UPDATED"]
+                    }
+                }
+            })
+        }
+
+        fn sample_create() -> WebhookCreate {
+            WebhookCreate {
+                app_id: "app-1".into(),
+                name: "StackConnect".into(),
+                url: "https://relay.example.com/asc/h1".into(),
+                secret: "relay-secret".into(),
+                event_types: vec![
+                    WebhookEventType::AppStoreVersionAppVersionStateUpdated,
+                    WebhookEventType::BuildUploadStateUpdated,
+                ],
+                enabled: true,
+            }
+        }
+
+        fn delivery(id: &str, state: &str) -> serde_json::Value {
+            serde_json::json!({
+                "type": "webhookDeliveries",
+                "id": id,
+                "attributes": { "deliveryState": state }
+            })
+        }
+
+        async fn webhook_error(status: u16, body: serde_json::Value) -> StackError {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/webhooks"))
+                .respond_with(ResponseTemplate::new(status).set_body_json(body))
+                .expect(1)
+                .mount(&server)
+                .await;
+            api_key_client(server.uri())
+                .create_webhook(&sample_create())
+                .await
+                .unwrap_err()
+        }
+
+        fn asc_error(status: &str, code: &str, detail: &str) -> serde_json::Value {
+            serde_json::json!({ "errors": [{
+                "id": "e-1", "status": status, "code": code,
+                "title": "The request could not be processed.", "detail": detail
+            }] })
+        }
+
+        #[tokio::test]
+        async fn create_posts_the_json_api_body_with_a_bearer_and_reads_the_201() {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/webhooks"))
+                .and(header("content-type", "application/json"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "webhooks",
+                        "attributes": {
+                            "enabled": true,
+                            "eventTypes": [
+                                "APP_STORE_VERSION_APP_VERSION_STATE_UPDATED",
+                                "BUILD_UPLOAD_STATE_UPDATED"
+                            ],
+                            "name": "StackConnect",
+                            "secret": "relay-secret",
+                            "url": "https://relay.example.com/asc/h1"
+                        },
+                        "relationships": {
+                            "app": { "data": { "type": "apps", "id": "app-1" } }
+                        }
+                    }
+                })))
+                // The 201 omits the secret and the app relationship.
+                .respond_with(ResponseTemplate::new(201).set_body_json(webhook_doc("wh-1", true)))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let created = api_key_client(server.uri())
+                .create_webhook(&sample_create())
+                .await
+                .unwrap();
+
+            assert_eq!(created.id, "wh-1");
+            assert_eq!(created.app_id.as_deref(), Some("app-1"));
+            assert_eq!(created.enabled, Some(true));
+            assert_eq!(
+                created.event_types,
+                vec![WebhookEventType::AppStoreVersionAppVersionStateUpdated]
+            );
+            let requests = server.received_requests().await.unwrap();
+            let auth = requests[0].headers.get("authorization").unwrap();
+            assert!(auth.to_str().unwrap().starts_with("Bearer "));
+        }
+
+        #[tokio::test]
+        async fn list_follows_links_next_and_stamps_the_app() {
+            let server = MockServer::start().await;
+            let next = format!("{}/v1/apps/app-1/webhooks?cursor=AB", server.uri());
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/webhooks"))
+                .and(query_param_is_missing("cursor"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [webhook_doc("wh-1", true)["data"].clone()],
+                    "links": { "next": next }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1/webhooks"))
+                .and(query_param("cursor", "AB"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [webhook_doc("wh-2", false)["data"].clone()],
+                    "links": {}
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let hooks = api_key_client(server.uri())
+                .fetch_webhooks("app-1")
+                .await
+                .unwrap();
+
+            let ids: Vec<_> = hooks.iter().map(|h| h.id.as_str()).collect();
+            assert_eq!(ids, ["wh-1", "wh-2"]);
+            assert!(hooks.iter().all(|h| h.app_id.as_deref() == Some("app-1")));
+            assert_eq!(hooks[1].enabled, Some(false));
+        }
+
+        #[tokio::test]
+        async fn read_gets_one_webhook() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(webhook_doc("wh-1", true)))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let hook = api_key_client(server.uri())
+                .fetch_webhook("wh-1")
+                .await
+                .unwrap();
+            assert_eq!(hook.name.as_deref(), Some("StackConnect"));
+            assert_eq!(hook.app_id, None);
+        }
+
+        #[tokio::test]
+        async fn update_patches_only_the_set_attributes() {
+            let server = MockServer::start().await;
+            Mock::given(method("PATCH"))
+                .and(path("/v1/webhooks/wh-1"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "webhooks",
+                        "id": "wh-1",
+                        "attributes": {
+                            "enabled": false,
+                            "url": "https://relay2.example.com/asc/h1"
+                        }
+                    }
+                })))
+                .respond_with(ResponseTemplate::new(200).set_body_json(webhook_doc("wh-1", false)))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let updated = api_key_client(server.uri())
+                .update_webhook(
+                    "wh-1",
+                    &WebhookUpdate {
+                        enabled: Some(false),
+                        url: Some("https://relay2.example.com/asc/h1".into()),
+                        ..WebhookUpdate::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(updated.enabled, Some(false));
+        }
+
+        #[tokio::test]
+        async fn an_empty_update_reads_instead_of_patching() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(webhook_doc("wh-1", true)))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("PATCH"))
+                .respond_with(ResponseTemplate::new(200))
+                .expect(0)
+                .mount(&server)
+                .await;
+
+            let hook = api_key_client(server.uri())
+                .update_webhook("wh-1", &WebhookUpdate::default())
+                .await
+                .unwrap();
+            assert_eq!(hook.id, "wh-1");
+        }
+
+        #[tokio::test]
+        async fn delete_sends_a_delete_and_accepts_204() {
+            let server = MockServer::start().await;
+            Mock::given(method("DELETE"))
+                .and(path("/v1/webhooks/wh-1"))
+                .respond_with(ResponseTemplate::new(204))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            api_key_client(server.uri())
+                .delete_webhook("wh-1")
+                .await
+                .unwrap();
+        }
+
+        #[tokio::test]
+        async fn ping_posts_the_webhook_relationship_and_returns_the_ping_id() {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/webhookPings"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "webhookPings",
+                        "relationships": {
+                            "webhook": { "data": { "type": "webhooks", "id": "wh-1" } }
+                        }
+                    }
+                })))
+                .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                    "data": { "type": "webhookPings", "id": "ping-1" }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let ping = api_key_client(server.uri())
+                .ping_webhook("wh-1")
+                .await
+                .unwrap();
+            assert_eq!(ping, "ping-1");
+        }
+
+        #[tokio::test]
+        async fn deliveries_send_the_mandatory_date_filter_and_page_until_the_limit() {
+            let server = MockServer::start().await;
+            let next = format!(
+                "{}/v1/webhooks/wh-1/deliveries?cursor=P2&limit=2",
+                server.uri()
+            );
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1/deliveries"))
+                .and(query_param(
+                    "filter[createdDateGreaterThanOrEqualTo]",
+                    "2026-12-10T00:00:00-08:00",
+                ))
+                .and(query_param("limit", "3"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [delivery("d-1", "SUCCEEDED"), delivery("d-2", "FAILED")],
+                    "links": { "next": next }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1/deliveries"))
+                .and(query_param("cursor", "P2"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": [delivery("d-3", "PENDING"), delivery("d-4", "FAILED")],
+                    "links": { "next": format!("{}/never", server.uri()) }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let deliveries = api_key_client(server.uri())
+                .fetch_webhook_deliveries("wh-1", "2026-12-10T00:00:00-08:00", 3)
+                .await
+                .unwrap();
+
+            let states: Vec<_> = deliveries
+                .iter()
+                .map(|d| (d.id.as_str(), d.delivery_state.clone()))
+                .collect();
+            assert_eq!(
+                states,
+                [
+                    ("d-1", Some(WebhookDeliveryState::Succeeded)),
+                    ("d-2", Some(WebhookDeliveryState::Failed)),
+                    ("d-3", Some(WebhookDeliveryState::Pending)),
+                ]
+            );
+            // The offset's `+`/`:` are percent-encoded on the wire, never a
+            // raw `+` the server would read as a space.
+            let requests = server.received_requests().await.unwrap();
+            assert_eq!(requests.len(), 2);
+            let first_query = requests[0].url.query().unwrap();
+            assert!(
+                first_query.contains(
+                    "filter[createdDateGreaterThanOrEqualTo]=2026-12-10T00%3A00%3A00-08%3A00"
+                ),
+                "{first_query}"
+            );
+        }
+
+        #[tokio::test]
+        async fn a_plus_offset_reaches_the_server_intact() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1/deliveries"))
+                .and(query_param(
+                    "filter[createdDateGreaterThanOrEqualTo]",
+                    "2026-12-10T09:00:00+01:00",
+                ))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": [] })),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let deliveries = api_key_client(server.uri())
+                .fetch_webhook_deliveries("wh-1", "2026-12-10T09:00:00+01:00", 50)
+                .await
+                .unwrap();
+            assert!(deliveries.is_empty());
+        }
+
+        #[tokio::test]
+        async fn deliveries_with_a_zero_limit_make_no_request() {
+            let server = MockServer::start().await;
+            let deliveries = api_key_client(server.uri())
+                .fetch_webhook_deliveries("wh-1", "2026-12-10", 0)
+                .await
+                .unwrap();
+            assert!(deliveries.is_empty());
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
+
+        #[tokio::test]
+        async fn deliveries_without_the_filter_400_stays_http() {
+            // What App Store Connect answers when the filter is missing or
+            // malformed: no typed reason, the raw body for the host.
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/webhooks/wh-1/deliveries"))
+                .respond_with(ResponseTemplate::new(400).set_body_json(asc_error(
+                    "400",
+                    "PARAMETER_ERROR.REQUIRED",
+                    "filter[createdDateGreaterThanOrEqualTo] is required",
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let err = api_key_client(server.uri())
+                .fetch_webhook_deliveries("wh-1", "", 10)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(&err, StackError::Http { status: 400, message } if message.contains("PARAMETER_ERROR.REQUIRED")),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn redeliver_posts_the_template_relationship_and_reads_the_new_delivery() {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/webhookDeliveries"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "webhookDeliveries",
+                        "relationships": {
+                            "template": { "data": { "type": "webhookDeliveries", "id": "d-1" } }
+                        }
+                    }
+                })))
+                .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                    "data": {
+                        "type": "webhookDeliveries",
+                        "id": "d-9",
+                        "attributes": { "deliveryState": "PENDING", "redelivery": true }
+                    }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let resent = api_key_client(server.uri())
+                .redeliver_webhook_delivery("d-1")
+                .await
+                .unwrap();
+            assert_eq!(resent.id, "d-9");
+            assert_eq!(resent.redelivery, Some(true));
+            assert_eq!(resent.delivery_state, Some(WebhookDeliveryState::Pending));
+        }
+
+        #[tokio::test]
+        async fn build_upload_reads_version_build_number_and_state() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/buildUploads/bu-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                    "data": {
+                        "type": "buildUploads",
+                        "id": "bu-1",
+                        "attributes": {
+                            "cfBundleShortVersionString": "2.6.1",
+                            "cfBundleVersion": "1796857730",
+                            "platform": "IOS",
+                            "state": { "state": "COMPLETE", "errors": [], "warnings": [], "infos": [] }
+                        }
+                    }
+                })))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let upload = api_key_client(server.uri())
+                .fetch_build_upload("bu-1")
+                .await
+                .unwrap();
+            assert_eq!(upload.version_string.as_deref(), Some("2.6.1"));
+            assert_eq!(upload.build_number.as_deref(), Some("1796857730"));
+            assert_eq!(upload.state.as_deref(), Some("COMPLETE"));
+        }
+
+        #[tokio::test]
+        async fn too_many_webhooks_409_is_typed() {
+            let err = webhook_error(
+                409,
+                asc_error(
+                    "409",
+                    "STATE_ERROR.TOO_MANY_WEBHOOKS",
+                    "You've reached the maximum number of webhooks for this app.",
+                ),
+            )
+            .await;
+            match err {
+                StackError::Webhook {
+                    reason,
+                    status,
+                    message,
+                } => {
+                    assert_eq!(reason, WebhookErrorReason::TooManyWebhooks);
+                    assert_eq!(status, 409);
+                    assert!(message.contains("maximum number of webhooks"), "{message}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn invalid_attribute_409_is_typed() {
+            let err = webhook_error(
+                409,
+                asc_error(
+                    "409",
+                    "ENTITY_ERROR.ATTRIBUTE.INVALID",
+                    "The url must use https.",
+                ),
+            )
+            .await;
+            assert!(
+                matches!(
+                    &err,
+                    StackError::Webhook { reason: WebhookErrorReason::InvalidAttribute, status: 409, message }
+                        if message == "The url must use https."
+                ),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn role_403_is_forbidden_but_pending_agreements_wins() {
+            let err = webhook_error(
+                403,
+                asc_error(
+                    "403",
+                    "FORBIDDEN_ERROR",
+                    "The API key in use does not allow this request",
+                ),
+            )
+            .await;
+            assert!(
+                matches!(
+                    err,
+                    StackError::Webhook {
+                        reason: WebhookErrorReason::Forbidden,
+                        status: 403,
+                        ..
+                    }
+                ),
+                "{err:?}"
+            );
+
+            let err = webhook_error(
+                403,
+                asc_error(
+                    "403",
+                    "FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED",
+                    "A required agreement is missing or has expired.",
+                ),
+            )
+            .await;
+            assert!(
+                matches!(err, StackError::PendingAgreements { .. }),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn status_failures_map_to_their_reasons() {
+            for (status, expected) in [
+                (401, WebhookErrorReason::Unauthorized),
+                (404, WebhookErrorReason::NotFound),
+                (429, WebhookErrorReason::RateLimited),
+                (500, WebhookErrorReason::ServerError),
+                (503, WebhookErrorReason::ServerError),
+            ] {
+                let err = webhook_error(
+                    status,
+                    asc_error(&status.to_string(), "SOME_CODE", "details"),
+                )
+                .await;
+                assert!(
+                    matches!(&err, StackError::Webhook { reason, status: s, .. } if *reason == expected && *s == status),
+                    "{status}: {err:?}"
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn a_5xx_on_patch_is_a_server_error_the_host_reads_back_after() {
+            let server = MockServer::start().await;
+            Mock::given(method("PATCH"))
+                .and(path("/v1/webhooks/wh-1"))
+                .respond_with(ResponseTemplate::new(500).set_body_string("Internal Server Error"))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let err = api_key_client(server.uri())
+                .update_webhook(
+                    "wh-1",
+                    &WebhookUpdate {
+                        enabled: Some(true),
+                        ..WebhookUpdate::default()
+                    },
+                )
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    &err,
+                    StackError::Webhook { reason: WebhookErrorReason::ServerError, status: 500, message }
+                        if message == "Internal Server Error"
+                ),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn a_web_session_is_refused_without_a_request() {
+            let server = MockServer::start().await;
+            let client =
+                session_mode::client_on(&server.uri(), Some(session_mode::TEAM), noop_store());
+
+            for err in [
+                client.fetch_webhooks("app-1").await.unwrap_err(),
+                client.create_webhook(&sample_create()).await.unwrap_err(),
+                client.ping_webhook("wh-1").await.unwrap_err(),
+                client.fetch_build_upload("bu-1").await.unwrap_err(),
+            ] {
+                assert!(matches!(err, StackError::Unsupported { .. }), "{err:?}");
+            }
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
     }
 
     /// TestFlight tester feedback. Every test runs with the suite's client, so

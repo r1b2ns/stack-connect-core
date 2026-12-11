@@ -79,6 +79,9 @@ pub(crate) enum ApiKeyOnly {
     BundleIdRenameOrDelete,
     /// Analytics report requests, reports, instances and segments.
     AnalyticsReports,
+    /// Webhooks, their pings and deliveries, and build uploads: not verified
+    /// through the web session's iris API.
+    Webhooks,
 }
 
 impl ApiKeyOnly {
@@ -93,6 +96,10 @@ impl ApiKeyOnly {
                 "Analytics Reports are not available for an account signed in with an Apple \
                  ID (App Store Connect's web API has no analytics reports); connect the \
                  account with an App Store Connect API key to use them"
+            }
+            Self::Webhooks => {
+                "App Store Connect webhooks are not available for an account signed in with \
+                 an Apple ID; connect the account with an App Store Connect API key to use them"
             }
         }
     }

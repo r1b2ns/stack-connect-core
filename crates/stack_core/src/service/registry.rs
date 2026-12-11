@@ -290,6 +290,7 @@ mod tests {
             assert_eq!(provider.kind(), ServiceKind::AppStoreConnect);
             let capabilities = provider.capabilities();
             assert!(!capabilities.contains(&Capability::Analytics));
+            assert!(!capabilities.contains(&Capability::Webhooks));
             for kept in [
                 Capability::Apps,
                 Capability::Reviews,
@@ -315,7 +316,8 @@ mod tests {
                 None,
             )
             .unwrap();
-            assert_eq!(key.capabilities().len(), capabilities.len() + 1);
+            // Analytics and Webhooks are API-key only.
+            assert_eq!(key.capabilities().len(), capabilities.len() + 2);
         }
 
         #[tokio::test]

@@ -52,6 +52,62 @@ pub enum StackError {
     /// Appended last: both bindings encode a variant by its position.
     #[error("session expired: {message}")]
     SessionExpired { message: String },
+
+    /// An App Store Connect webhook endpoint (`/v1/webhooks`,
+    /// `/v1/webhookPings`, `/v1/webhookDeliveries`, `/v1/buildUploads`)
+    /// refused the request for a reason the host shows specifically: see
+    /// [`WebhookErrorReason`]. `status` is the HTTP status and `message` App
+    /// Store Connect's `errors[].detail` (or the raw body when it has none).
+    /// Any other failure of these endpoints stays [`StackError::Http`]; a
+    /// pending-agreements 403 stays [`StackError::PendingAgreements`].
+    ///
+    /// Appended last: both bindings encode a variant by its position.
+    #[error("webhook request failed ({reason}, HTTP {status}): {message}")]
+    Webhook {
+        reason: WebhookErrorReason,
+        status: u16,
+        message: String,
+    },
+}
+
+/// Why an App Store Connect webhook request failed ([`StackError::Webhook`]).
+///
+/// Append only: both bindings encode a variant by its position.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum WebhookErrorReason {
+    /// HTTP 409 `STATE_ERROR.TOO_MANY_WEBHOOKS`: the app already has the
+    /// maximum number of webhooks (10). Nothing was created.
+    TooManyWebhooks,
+    /// HTTP 409 `ENTITY_ERROR.ATTRIBUTE.INVALID`: an attribute was rejected,
+    /// e.g. a URL that is not HTTPS or carries a user and password.
+    InvalidAttribute,
+    /// HTTP 403: the key's role may not manage webhooks (Account Holder,
+    /// Admin or App Manager required).
+    Forbidden,
+    /// HTTP 401: App Store Connect did not accept the key.
+    Unauthorized,
+    /// HTTP 404: the webhook, delivery, app or build upload does not exist
+    /// (or is not visible to the key).
+    NotFound,
+    /// HTTP 429: App Store Connect's rate limit.
+    RateLimited,
+    /// HTTP 5xx. **The request may still have been applied**: read the
+    /// state back (e.g. list the app's webhooks) before retrying a write.
+    ServerError,
+}
+
+impl std::fmt::Display for WebhookErrorReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::TooManyWebhooks => "too many webhooks",
+            Self::InvalidAttribute => "invalid attribute",
+            Self::Forbidden => "forbidden",
+            Self::Unauthorized => "unauthorized",
+            Self::NotFound => "not found",
+            Self::RateLimited => "rate limited",
+            Self::ServerError => "server error",
+        })
+    }
 }
 
 impl StackError {

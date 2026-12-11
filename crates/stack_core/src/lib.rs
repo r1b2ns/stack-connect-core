@@ -76,6 +76,10 @@ pub use domain::stores::{
     StoreReleaseDetails, StoreReleasesAndTesterGroups, TeamMember, TeamMemberDetails, TeamRole,
     TesterGroup, TesterGroupDetails, TestingLevel,
 };
+pub use domain::webhooks::{
+    webhook_event_type_from_raw, webhook_event_type_raw, BuildUploadInfo, WebhookCreate,
+    WebhookDeliveryInfo, WebhookDeliveryState, WebhookEventType, WebhookInfo, WebhookUpdate,
+};
 pub use domain::{
     AccountExport, AnalyticsReport, AnalyticsReportData, AnalyticsReportInstance,
     AnalyticsReportInstancesPage, AnalyticsReportRequest, AnalyticsReportRequestsPage,
@@ -88,7 +92,7 @@ pub use domain::{
     ReleaseMetadataUpdate, ReleaseSummaryInfo, ReviewResponse, ReviewSubmission, ScreenshotInfo,
     ScreenshotSetInfo, StoreListingInfo, TrackInfo, TrackReleaseInfo,
 };
-pub use error::StackError;
+pub use error::{StackError, WebhookErrorReason};
 pub use facade::{
     available_services, connect, connect_with_access_token, connect_with_apple_session,
     credential_schema, make_sync_service, set_core_logger,
@@ -109,6 +113,7 @@ pub use service::capabilities::reviews::Reviews;
 pub use service::capabilities::store_listings::StoreListings;
 pub use service::capabilities::stores::Stores;
 pub use service::capabilities::tracks::Tracks;
+pub use service::capabilities::webhooks::Webhooks;
 pub use service::kind::{CredentialField, ServiceKind};
 pub use service::provider::{Capability, Provider};
 pub use service::sync::SyncService;

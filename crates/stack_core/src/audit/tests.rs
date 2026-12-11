@@ -594,6 +594,7 @@ fn every_operation_name_is_documented() {
         include_str!("../service/capabilities/stores.rs"),
         include_str!("../service/capabilities/tracks.rs"),
         include_str!("../service/capabilities/users.rs"),
+        include_str!("../service/capabilities/webhooks.rs"),
     ];
     let mut names = Vec::new();
     for source in sources {
@@ -623,8 +624,8 @@ fn every_operation_name_is_documented() {
     }
     names.sort_unstable();
     names.dedup();
-    // 127 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
-    assert_eq!(names.len(), 143, "{names:?}");
+    // 136 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
+    assert_eq!(names.len(), 152, "{names:?}");
     let missing: Vec<_> = names
         .iter()
         .filter(|name| !doc.contains(&format!("`{name}`")))

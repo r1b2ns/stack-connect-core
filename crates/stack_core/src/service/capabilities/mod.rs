@@ -30,3 +30,4 @@ pub(crate) mod store_listings;
 pub(crate) mod stores;
 pub(crate) mod tracks;
 pub(crate) mod users;
+pub(crate) mod webhooks;

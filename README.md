@@ -21,7 +21,7 @@ plugs in as a `Provider` implementing a common contract, registered in a `regist
 Adding a service touches neither the core nor the FFI facade — see
 [RUST_CORE_PLAN.md](RUST_CORE_PLAN.md) (§3 contract, §4 how to add a service).
 
-**App Store Connect — fully migrated.** The `appstore` provider exposes 17 capabilities,
+**App Store Connect — fully migrated.** The `appstore` provider exposes 19 capabilities,
 each as an `async` sub-object off `Provider`:
 
 | | |
@@ -40,6 +40,7 @@ each as an `async` sub-object off `Provider`:
 | `Users` | team users + invitations |
 | `Devices` · `BundleIds` · `Certificates` · `Profiles` | provisioning |
 | `Analytics` | analytics report requests (create + list), reports, instances and segments (download, gunzip, TSV parse) |
+| `Webhooks` | App Store Connect webhooks (API key only): list an app's webhooks, read, create (`WebhookCreate`), patch (`WebhookUpdate`, only the set fields), delete; test pings; deliveries since a date (`filter[createdDateGreaterThanOrEqualTo]` is mandatory) and resend; `fetch_build_upload` (version, build number, state of a `buildUploads` id). `WebhookEventType` covers the 12 documented event types plus `Unknown { raw }` (`webhook_event_type_raw` / `webhook_event_type_from_raw` convert). Failures the host explains are `StackError::Webhook { reason: WebhookErrorReason, status, message }`: 409 `TooManyWebhooks` / `InvalidAttribute`, 401, 403 (role), 404, 429, 5xx (`ServerError`: the write may have been applied, read back first) |
 | `AppIcons` | `fetch_icon_url(app_id)`: the latest build's `iconAssetToken` as a URL (the same lookup as `AppMetadata.fetch_icon_url`, which stays for existing callers); `None` without a build |
 
 **Stores category.** `Provider::stores()` returns a `Stores` facet that gives both
@@ -71,7 +72,7 @@ an account can run on an Apple ID web session:
 | Sign-in | `AppleIdSignIn` (`new()`, or `with_saved_session(blob)` to sign in again): `start(email, password)` runs SRP-6a with Apple's s2k derivation and hashcash (`X-Apple-HC`); the password never goes on the wire and is wiped after use. The `AppleSignInStep` it returns asks for a two-factor code (`NeedsCode`, by trusted device or SMS via `request_sms(phone_id)`), then `submit_code(code, method)`; `teams()` lists the Apple ID's teams and `finish()` returns the opaque, versioned session blob (cookies, widget key, Developer Portal teams). |
 | Storage | The host keeps the blob in secure storage behind the `SessionStore` foreign trait (`load` / `save`). The core never stores the password, so it cannot sign in again by itself. |
 | Connect | `connect_with_apple_session(account_id, team_id, session_store, debug_logger)`: App Store Connect calls go to the web API (`appstoreconnect.apple.com/iris/v1`) and provisioning to the Developer Portal (`developer.apple.com/services-account`), with per-host CSRF tokens and team switching. Refreshed cookies are saved back through `SessionStore` after every response that sets them. |
-| Limits | Analytics Reports are left out of `capabilities()`; renaming or deleting a bundle id is `Unsupported` without a request. An HTTP 401 (or a session refused while switching team) is `StackError::SessionExpired`: the host must ask the user to sign in again. |
+| Limits | Analytics Reports and Webhooks are left out of `capabilities()` (their calls are `Unsupported` without a request); renaming or deleting a bundle id is `Unsupported` without a request. An HTTP 401 (or a session refused while switching team) is `StackError::SessionExpired`: the host must ask the user to sign in again. |
 | Logging | Session cookies, `scnt`, `X-Apple-*` session headers and CSRF tokens are redacted from both log sinks. |
 | Bindings | UniFFI and FRB (`apple_sign_in` / `FrbAppleSignIn`, and an FRB `connect_with_apple_session` that takes the blob as bytes; read the refreshed session back with `FrbProvider::take_refreshed_session`). |
 

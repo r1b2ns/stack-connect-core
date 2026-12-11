@@ -11,6 +11,7 @@ mod client;
 mod normalize;
 mod provider;
 mod stores;
+mod webhooks;
 
 use crate::service::kind::CredentialField;
 

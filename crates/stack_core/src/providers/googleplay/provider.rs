@@ -492,6 +492,8 @@ mod tests {
         assert!(p.analytics().is_none());
         assert!(p.beta_feedback().is_none());
         assert!(!p.capabilities().contains(&Capability::BetaFeedback));
+        assert!(p.webhooks().is_none());
+        assert!(!p.capabilities().contains(&Capability::Webhooks));
     }
 
     #[test]

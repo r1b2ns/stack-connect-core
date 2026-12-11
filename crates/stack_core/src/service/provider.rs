@@ -27,6 +27,7 @@ use crate::service::capabilities::store_listings::StoreListings;
 use crate::service::capabilities::stores::{Stores, StoresImpl};
 use crate::service::capabilities::tracks::Tracks;
 use crate::service::capabilities::users::Users;
+use crate::service::capabilities::webhooks::Webhooks;
 use crate::service::kind::ServiceKind;
 
 /// A capability a provider may expose. The host calls [`Provider::capabilities`]
@@ -76,6 +77,9 @@ pub enum Capability {
     /// The crash and screenshot feedback TestFlight testers sent for an app
     /// ([`BetaFeedback`]).
     BetaFeedback,
+    /// An app's App Store Connect webhooks, their pings and deliveries, and
+    /// build uploads ([`Webhooks`]). API-key accounts only.
+    Webhooks,
 }
 
 /// Internal, non-exported contract every concrete plugin implements. Kept off the
@@ -230,6 +234,13 @@ pub(crate) trait ProviderImpl: Send + Sync {
     /// [`Capability::BetaFeedback`]. Default `None` so providers opt in
     /// explicitly.
     fn beta_feedback(&self) -> Option<Arc<BetaFeedback>> {
+        None
+    }
+
+    /// The Webhooks capability handle, or `None` if this provider lacks
+    /// [`Capability::Webhooks`]. Default `None` so providers opt in
+    /// explicitly.
+    fn webhooks(&self) -> Option<Arc<Webhooks>> {
         None
     }
 
@@ -504,6 +515,17 @@ impl Provider {
     pub fn beta_feedback(&self) -> Option<Arc<BetaFeedback>> {
         self.inner
             .beta_feedback()
+            .inspect(|handle| handle.bind_audit(self.audit.target()))
+    }
+
+    /// The Webhooks capability handle, or `None` when this provider does not
+    /// serve App Store Connect webhooks. An App Store Connect account signed
+    /// in with an Apple ID gets a handle whose calls fail with
+    /// [`StackError::Unsupported`], and [`Self::capabilities`] leaves
+    /// [`Capability::Webhooks`] out for it.
+    pub fn webhooks(&self) -> Option<Arc<Webhooks>> {
+        self.inner
+            .webhooks()
             .inspect(|handle| handle.bind_audit(self.audit.target()))
     }
 

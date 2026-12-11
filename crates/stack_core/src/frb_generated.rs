@@ -9895,6 +9895,7 @@ impl SseDecode for crate::service::provider::Capability {
             20 => crate::service::provider::Capability::ReleaseManagement,
             21 => crate::service::provider::Capability::PlayUsers,
             22 => crate::service::provider::Capability::BetaFeedback,
+            23 => crate::service::provider::Capability::Webhooks,
             _ => unreachable!("Invalid variant for Capability: {}", inner),
         };
     }
@@ -11357,6 +11358,16 @@ impl SseDecode for crate::error::StackError {
                     message: var_message,
                 };
             }
+            10 => {
+                let mut var_reason = <crate::error::WebhookErrorReason>::sse_decode(deserializer);
+                let mut var_status = <u16>::sse_decode(deserializer);
+                let mut var_message = <String>::sse_decode(deserializer);
+                return crate::error::StackError::Webhook {
+                    reason: var_reason,
+                    status: var_status,
+                    message: var_message,
+                };
+            }
             _ => {
                 unimplemented!("");
             }
@@ -11945,6 +11956,23 @@ impl SseDecode for usize {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u64::<NativeEndian>().unwrap() as _
+    }
+}
+
+impl SseDecode for crate::error::WebhookErrorReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::error::WebhookErrorReason::TooManyWebhooks,
+            1 => crate::error::WebhookErrorReason::InvalidAttribute,
+            2 => crate::error::WebhookErrorReason::Forbidden,
+            3 => crate::error::WebhookErrorReason::Unauthorized,
+            4 => crate::error::WebhookErrorReason::NotFound,
+            5 => crate::error::WebhookErrorReason::RateLimited,
+            6 => crate::error::WebhookErrorReason::ServerError,
+            _ => unreachable!("Invalid variant for WebhookErrorReason: {}", inner),
+        };
     }
 }
 
@@ -13872,6 +13900,7 @@ impl flutter_rust_bridge::IntoDart for crate::service::provider::Capability {
             Self::ReleaseManagement => 20.into_dart(),
             Self::PlayUsers => 21.into_dart(),
             Self::BetaFeedback => 22.into_dart(),
+            Self::Webhooks => 23.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -14339,6 +14368,17 @@ impl flutter_rust_bridge::IntoDart for crate::error::StackError {
             crate::error::StackError::SessionExpired { message } => {
                 [9.into_dart(), message.into_into_dart().into_dart()].into_dart()
             }
+            crate::error::StackError::Webhook {
+                reason,
+                status,
+                message,
+            } => [
+                10.into_dart(),
+                reason.into_into_dart().into_dart(),
+                status.into_into_dart().into_dart(),
+                message.into_into_dart().into_dart(),
+            ]
+            .into_dart(),
             _ => {
                 unimplemented!("");
             }
@@ -14994,6 +15034,32 @@ impl flutter_rust_bridge::IntoDart for crate::domain::UserInfo {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::domain::UserInfo {}
 impl flutter_rust_bridge::IntoIntoDart<crate::domain::UserInfo> for crate::domain::UserInfo {
     fn into_into_dart(self) -> crate::domain::UserInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::error::WebhookErrorReason {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::TooManyWebhooks => 0.into_dart(),
+            Self::InvalidAttribute => 1.into_dart(),
+            Self::Forbidden => 2.into_dart(),
+            Self::Unauthorized => 3.into_dart(),
+            Self::NotFound => 4.into_dart(),
+            Self::RateLimited => 5.into_dart(),
+            Self::ServerError => 6.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::error::WebhookErrorReason
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::error::WebhookErrorReason>
+    for crate::error::WebhookErrorReason
+{
+    fn into_into_dart(self) -> crate::error::WebhookErrorReason {
         self
     }
 }
@@ -15916,6 +15982,7 @@ impl SseEncode for crate::service::provider::Capability {
                 crate::service::provider::Capability::ReleaseManagement => 20,
                 crate::service::provider::Capability::PlayUsers => 21,
                 crate::service::provider::Capability::BetaFeedback => 22,
+                crate::service::provider::Capability::Webhooks => 23,
                 _ => {
                     unimplemented!("");
                 }
@@ -17078,6 +17145,16 @@ impl SseEncode for crate::error::StackError {
                 <i32>::sse_encode(9, serializer);
                 <String>::sse_encode(message, serializer);
             }
+            crate::error::StackError::Webhook {
+                reason,
+                status,
+                message,
+            } => {
+                <i32>::sse_encode(10, serializer);
+                <crate::error::WebhookErrorReason>::sse_encode(reason, serializer);
+                <u16>::sse_encode(status, serializer);
+                <String>::sse_encode(message, serializer);
+            }
             _ => {
                 unimplemented!("");
             }
@@ -17561,6 +17638,27 @@ impl SseEncode for usize {
             .cursor
             .write_u64::<NativeEndian>(self as _)
             .unwrap();
+    }
+}
+
+impl SseEncode for crate::error::WebhookErrorReason {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::error::WebhookErrorReason::TooManyWebhooks => 0,
+                crate::error::WebhookErrorReason::InvalidAttribute => 1,
+                crate::error::WebhookErrorReason::Forbidden => 2,
+                crate::error::WebhookErrorReason::Unauthorized => 3,
+                crate::error::WebhookErrorReason::NotFound => 4,
+                crate::error::WebhookErrorReason::RateLimited => 5,
+                crate::error::WebhookErrorReason::ServerError => 6,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
