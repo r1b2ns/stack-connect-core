@@ -12,10 +12,14 @@ use super::auth::{
     API_KEY_BASE_URL,
 };
 use super::beta_feedback::{self, FeedbackKind, FeedbackPage};
+use super::server_notifications;
 use super::webhooks;
 use crate::audit::{self, NetworkAuditCredentialKind};
 use crate::auth::apple_session::transport::decode_session_body;
 use crate::auth::es256::AppStoreAuthenticator;
+use crate::domain::server_notifications::{
+    AppServerNotificationUrls, AppServerNotificationUrlsUpdate,
+};
 use crate::domain::webhooks::{
     BuildUploadInfo, WebhookCreate, WebhookDeliveryInfo, WebhookInfo, WebhookUpdate,
 };
@@ -8359,6 +8363,95 @@ impl AppStoreClient {
         let url = webhooks::build_upload_url(&self.base_url, build_upload_id);
         let body = self.webhook_call(reqwest::Method::GET, &url, None).await?;
         webhooks::parse_build_upload(&body)
+    }
+}
+
+/// An app's App Store Server Notifications URLs (see [`server_notifications`]
+/// for the wire shapes). API key only: with a web session every call fails
+/// with [`StackError::Unsupported`] before any request
+/// ([`ApiKeyOnly::ServerNotificationUrls`]).
+impl AppStoreClient {
+    /// Sends one `apps` request with the API key and returns the body of a
+    /// 2xx. `sent_urls` are redacted from any error message.
+    ///
+    /// # Errors
+    /// [`StackError::Unsupported`] with a web session (no request);
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403;
+    /// [`StackError::Webhook`] on the failures
+    /// [`server_notifications::error_for`] types (409 attribute error / 422
+    /// invalid attribute, 401, 403, 404, 429, 5xx); [`StackError::Http`] on
+    /// any other non-2xx; [`StackError::Network`] on transport failure.
+    async fn server_notification_call(
+        &self,
+        method: reqwest::Method,
+        url: &str,
+        request_body: Option<&serde_json::Value>,
+        sent_urls: &[&str],
+    ) -> Result<String, StackError> {
+        self.auth
+            .require_api_key(ApiKeyOnly::ServerNotificationUrls)?;
+        let token = self.auth.credential().await?;
+        let mut builder = self.http.request(method, url).authorize(&token);
+        if let Some(request_body) = request_body {
+            builder = builder.json(request_body);
+        }
+        let (status, body) = self.send_and_read(builder).await?;
+        if status.is_success() {
+            return Ok(body);
+        }
+        if let Some(err) = pending_agreements_error(status.as_u16(), &body) {
+            return Err(err);
+        }
+        Err(server_notifications::error_for(
+            status.as_u16(),
+            body,
+            sent_urls,
+        ))
+    }
+
+    /// Reads an app's App Store Server Notifications URLs:
+    /// `GET /v1/apps/{app_id}?fields[apps]=subscriptionStatusUrl,…`.
+    ///
+    /// # Errors
+    /// As [`Self::server_notification_call`], plus [`StackError::Decode`] on
+    /// a body that is not an `apps` document.
+    pub(crate) async fn fetch_server_notification_urls(
+        &self,
+        app_id: &str,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        let url = server_notifications::read_url(&self.base_url, app_id);
+        let body = self
+            .server_notification_call(reqwest::Method::GET, &url, None, &[])
+            .await?;
+        server_notifications::parse_urls(&body)
+    }
+
+    /// Changes the server-notification attributes `update` changes:
+    /// `PATCH /v1/apps/{app_id}`, a cleared attribute sent as `null`. An
+    /// empty `update` sends nothing and reads the URLs instead
+    /// ([`Self::fetch_server_notification_urls`]).
+    ///
+    /// # Errors
+    /// As [`Self::fetch_server_notification_urls`].
+    pub(crate) async fn update_server_notification_urls(
+        &self,
+        app_id: &str,
+        update: &AppServerNotificationUrlsUpdate,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        if update.is_empty() {
+            return self.fetch_server_notification_urls(app_id).await;
+        }
+        let url = server_notifications::update_url(&self.base_url, app_id);
+        let request_body = server_notifications::update_body(app_id, update);
+        let body = self
+            .server_notification_call(
+                reqwest::Method::PATCH,
+                &url,
+                Some(&request_body),
+                &update.set_urls(),
+            )
+            .await?;
+        server_notifications::parse_urls(&body)
     }
 }
 
@@ -17603,6 +17696,388 @@ mod tests {
                 client.create_webhook(&sample_create()).await.unwrap_err(),
                 client.ping_webhook("wh-1").await.unwrap_err(),
                 client.fetch_build_upload("bu-1").await.unwrap_err(),
+            ] {
+                assert!(matches!(err, StackError::Unsupported { .. }), "{err:?}");
+            }
+            assert!(server.received_requests().await.unwrap().is_empty());
+        }
+    }
+
+    /// App Store Server Notifications URLs of an app. API key only, so every
+    /// test builds an API-key client whatever `STACK_CORE_TEST_APPSTORE_AUTH`
+    /// says; the web session refusal is tested explicitly.
+    mod server_notification_requests {
+        use super::*;
+        use crate::domain::server_notifications::ServerNotificationFieldChange;
+        use crate::error::WebhookErrorReason;
+        use wiremock::matchers::{body_json, header};
+
+        const FIELDS: &str = "subscriptionStatusUrl,subscriptionStatusUrlVersion,\
+                              subscriptionStatusUrlForSandbox,\
+                              subscriptionStatusUrlVersionForSandbox";
+        const RELAY_URL: &str = "https://relay.example.com/asn/tok-123";
+
+        fn set(value: &str) -> ServerNotificationFieldChange {
+            ServerNotificationFieldChange::Set {
+                value: value.into(),
+            }
+        }
+
+        fn app_doc(attributes: serde_json::Value) -> serde_json::Value {
+            serde_json::json!({
+                "data": { "type": "apps", "id": "app-1", "attributes": attributes }
+            })
+        }
+
+        fn fill_production() -> AppServerNotificationUrlsUpdate {
+            AppServerNotificationUrlsUpdate {
+                production_url: set(RELAY_URL),
+                production_version: set("V2"),
+                ..AppServerNotificationUrlsUpdate::default()
+            }
+        }
+
+        async fn patch_error(status: u16, body: serde_json::Value) -> StackError {
+            let server = MockServer::start().await;
+            Mock::given(method("PATCH"))
+                .and(path("/v1/apps/app-1"))
+                .respond_with(ResponseTemplate::new(status).set_body_json(body))
+                .expect(1)
+                .mount(&server)
+                .await;
+            api_key_client(server.uri())
+                .update_server_notification_urls("app-1", &fill_production())
+                .await
+                .unwrap_err()
+        }
+
+        fn asc_error(status: &str, code: &str, detail: &str) -> serde_json::Value {
+            serde_json::json!({ "errors": [{
+                "id": "e-1", "status": status, "code": code,
+                "title": "The request could not be processed.", "detail": detail
+            }] })
+        }
+
+        #[tokio::test]
+        async fn read_asks_only_for_the_four_fields_and_decodes_them() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1"))
+                .and(query_param("fields[apps]", FIELDS))
+                .respond_with(ResponseTemplate::new(200).set_body_json(app_doc(
+                    serde_json::json!({
+                        "subscriptionStatusUrl": "https://p.example.com/n",
+                        "subscriptionStatusUrlVersion": "V2",
+                        "subscriptionStatusUrlForSandbox": "https://s.example.com/n",
+                        "subscriptionStatusUrlVersionForSandbox": "V1"
+                    }),
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let urls = api_key_client(server.uri())
+                .fetch_server_notification_urls("app-1")
+                .await
+                .unwrap();
+            assert_eq!(
+                urls,
+                AppServerNotificationUrls {
+                    production_url: Some("https://p.example.com/n".into()),
+                    production_version: Some("V2".into()),
+                    sandbox_url: Some("https://s.example.com/n".into()),
+                    sandbox_version: Some("V1".into()),
+                }
+            );
+            let requests = server.received_requests().await.unwrap();
+            assert!(requests[0]
+                .headers
+                .get("authorization")
+                .is_some_and(|value| value.to_str().unwrap().starts_with("Bearer ")));
+        }
+
+        #[tokio::test]
+        async fn read_of_an_app_without_urls_is_all_none() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_json(app_doc(
+                    serde_json::json!({ "subscriptionStatusUrl": null }),
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            assert_eq!(
+                api_key_client(server.uri())
+                    .fetch_server_notification_urls("app-1")
+                    .await
+                    .unwrap(),
+                AppServerNotificationUrls::default()
+            );
+        }
+
+        #[tokio::test]
+        async fn update_patches_only_the_changed_attributes_and_reads_the_answer() {
+            let server = MockServer::start().await;
+            Mock::given(method("PATCH"))
+                .and(path("/v1/apps/app-1"))
+                .and(header("content-type", "application/json"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "apps",
+                        "id": "app-1",
+                        "attributes": {
+                            "subscriptionStatusUrl": RELAY_URL,
+                            "subscriptionStatusUrlVersion": "V2"
+                        }
+                    }
+                })))
+                .respond_with(ResponseTemplate::new(200).set_body_json(app_doc(
+                    serde_json::json!({
+                        "name": "My App",
+                        "subscriptionStatusUrl": RELAY_URL,
+                        "subscriptionStatusUrlVersion": "V2",
+                        "subscriptionStatusUrlForSandbox": "https://s.example.com/n"
+                    }),
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let urls = api_key_client(server.uri())
+                .update_server_notification_urls("app-1", &fill_production())
+                .await
+                .unwrap();
+            assert_eq!(urls.production_url.as_deref(), Some(RELAY_URL));
+            assert_eq!(urls.production_version.as_deref(), Some("V2"));
+            assert_eq!(urls.sandbox_url.as_deref(), Some("https://s.example.com/n"));
+            assert_eq!(urls.sandbox_version, None);
+        }
+
+        #[tokio::test]
+        async fn a_clear_is_sent_as_null() {
+            let server = MockServer::start().await;
+            Mock::given(method("PATCH"))
+                .and(path("/v1/apps/app-1"))
+                .and(body_json(serde_json::json!({
+                    "data": {
+                        "type": "apps",
+                        "id": "app-1",
+                        "attributes": {
+                            "subscriptionStatusUrlForSandbox": null,
+                            "subscriptionStatusUrlVersionForSandbox": null
+                        }
+                    }
+                })))
+                .respond_with(
+                    ResponseTemplate::new(200).set_body_json(app_doc(serde_json::json!({}))),
+                )
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let urls = api_key_client(server.uri())
+                .update_server_notification_urls(
+                    "app-1",
+                    &AppServerNotificationUrlsUpdate {
+                        sandbox_url: ServerNotificationFieldChange::Clear,
+                        sandbox_version: ServerNotificationFieldChange::Clear,
+                        ..AppServerNotificationUrlsUpdate::default()
+                    },
+                )
+                .await
+                .unwrap();
+            assert_eq!(urls, AppServerNotificationUrls::default());
+        }
+
+        #[tokio::test]
+        async fn an_empty_update_reads_instead_of_patching() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1"))
+                .and(query_param("fields[apps]", FIELDS))
+                .respond_with(ResponseTemplate::new(200).set_body_json(app_doc(
+                    serde_json::json!({ "subscriptionStatusUrlVersion": "V1" }),
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+            Mock::given(method("PATCH"))
+                .respond_with(ResponseTemplate::new(500))
+                .expect(0)
+                .mount(&server)
+                .await;
+
+            let urls = api_key_client(server.uri())
+                .update_server_notification_urls(
+                    "app-1",
+                    &AppServerNotificationUrlsUpdate::default(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(urls.production_version.as_deref(), Some("V1"));
+        }
+
+        #[tokio::test]
+        async fn role_403_is_forbidden_but_pending_agreements_wins() {
+            let err = patch_error(
+                403,
+                asc_error(
+                    "403",
+                    "FORBIDDEN_ERROR",
+                    "The API key in use does not allow this request",
+                ),
+            )
+            .await;
+            assert!(
+                matches!(
+                    err,
+                    StackError::Webhook {
+                        reason: WebhookErrorReason::Forbidden,
+                        status: 403,
+                        ..
+                    }
+                ),
+                "{err:?}"
+            );
+
+            let err = patch_error(
+                403,
+                asc_error(
+                    "403",
+                    "FORBIDDEN.REQUIRED_AGREEMENTS_MISSING_OR_EXPIRED",
+                    "A required agreement is missing or has expired.",
+                ),
+            )
+            .await;
+            assert!(
+                matches!(err, StackError::PendingAgreements { .. }),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn not_found_404_is_typed_on_read() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/missing"))
+                .respond_with(ResponseTemplate::new(404).set_body_json(asc_error(
+                    "404",
+                    "NOT_FOUND",
+                    "There is no resource of type 'apps' with id 'missing'",
+                )))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let err = api_key_client(server.uri())
+                .fetch_server_notification_urls("missing")
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    StackError::Webhook {
+                        reason: WebhookErrorReason::NotFound,
+                        status: 404,
+                        ..
+                    }
+                ),
+                "{err:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn invalid_attribute_409_and_422_are_typed_without_echoing_the_url() {
+            for status in [409_u16, 422] {
+                let err = patch_error(
+                    status,
+                    asc_error(
+                        &status.to_string(),
+                        "ENTITY_ERROR.ATTRIBUTE.INVALID",
+                        &format!("'{RELAY_URL}' is not a valid value for subscriptionStatusUrl"),
+                    ),
+                )
+                .await;
+                assert!(
+                    matches!(
+                        &err,
+                        StackError::Webhook { reason: WebhookErrorReason::InvalidAttribute, status: s, .. }
+                            if *s == status
+                    ),
+                    "{status}: {err:?}"
+                );
+                let shown = err.to_string();
+                assert!(!shown.contains("tok-123"), "{status}: {shown}");
+                assert!(shown.contains("subscriptionStatusUrl"), "{status}: {shown}");
+            }
+        }
+
+        #[tokio::test]
+        async fn status_failures_map_to_their_reasons() {
+            for (status, expected) in [
+                (401, WebhookErrorReason::Unauthorized),
+                (429, WebhookErrorReason::RateLimited),
+                (500, WebhookErrorReason::ServerError),
+            ] {
+                let err = patch_error(
+                    status,
+                    asc_error(&status.to_string(), "SOME_CODE", "details"),
+                )
+                .await;
+                assert!(
+                    matches!(&err, StackError::Webhook { reason, status: s, .. } if *reason == expected && *s == status),
+                    "{status}: {err:?}"
+                );
+            }
+        }
+
+        #[tokio::test]
+        async fn an_untyped_failure_stays_http_without_echoing_the_url() {
+            let err =
+                patch_error(400, asc_error("400", "PARAMETER_ERROR.INVALID", RELAY_URL)).await;
+            match err {
+                StackError::Http { status, message } => {
+                    assert_eq!(status, 400);
+                    assert!(!message.contains("tok-123"), "{message}");
+                }
+                other => panic!("{other:?}"),
+            }
+        }
+
+        #[tokio::test]
+        async fn a_body_that_is_not_an_app_document_is_a_decode_error() {
+            let server = MockServer::start().await;
+            Mock::given(method("GET"))
+                .and(path("/v1/apps/app-1"))
+                .respond_with(ResponseTemplate::new(200).set_body_string("<html/>"))
+                .expect(1)
+                .mount(&server)
+                .await;
+
+            let err = api_key_client(server.uri())
+                .fetch_server_notification_urls("app-1")
+                .await
+                .unwrap_err();
+            assert!(matches!(err, StackError::Decode { .. }), "{err:?}");
+        }
+
+        #[tokio::test]
+        async fn a_web_session_is_refused_without_a_request() {
+            let server = MockServer::start().await;
+            let client =
+                session_mode::client_on(&server.uri(), Some(session_mode::TEAM), noop_store());
+
+            for err in [
+                client
+                    .fetch_server_notification_urls("app-1")
+                    .await
+                    .unwrap_err(),
+                client
+                    .update_server_notification_urls("app-1", &fill_production())
+                    .await
+                    .unwrap_err(),
             ] {
                 assert!(matches!(err, StackError::Unsupported { .. }), "{err:?}");
             }

@@ -161,7 +161,7 @@ pub(super) fn redeliver_body(template_delivery_id: &str) -> Value {
 
 /// Deserializes `T` when the value has the expected shape and `None`
 /// otherwise (including `null` and type mismatches).
-fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+pub(super) fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: DeserializeOwned,
@@ -445,18 +445,18 @@ struct ErrorDocument {
 }
 
 #[derive(Debug, Default, Deserialize)]
-struct ErrorEntry {
+pub(super) struct ErrorEntry {
     #[serde(default, deserialize_with = "lenient")]
-    code: Option<String>,
+    pub(super) code: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
-    detail: Option<String>,
+    pub(super) detail: Option<String>,
     #[serde(default, deserialize_with = "lenient")]
-    title: Option<String>,
+    pub(super) title: Option<String>,
 }
 
 /// App Store Connect's `errors[]` of a failure body (empty when the body is
 /// not an error document).
-fn error_entries(body: &str) -> Vec<ErrorEntry> {
+pub(super) fn error_entries(body: &str) -> Vec<ErrorEntry> {
     serde_json::from_str::<ErrorDocument>(body)
         .map(|document| {
             document
@@ -471,7 +471,7 @@ fn error_entries(body: &str) -> Vec<ErrorEntry> {
 /// Whether `code` is `family` or one of its sub-codes
 /// (`ENTITY_ERROR.ATTRIBUTE.INVALID.URL` belongs to
 /// `ENTITY_ERROR.ATTRIBUTE.INVALID`).
-fn code_in(code: &str, family: &str) -> bool {
+pub(super) fn code_in(code: &str, family: &str) -> bool {
     code == family
         || code
             .strip_prefix(family)
@@ -480,7 +480,7 @@ fn code_in(code: &str, family: &str) -> bool {
 
 /// The typed reason of a failed webhook request, `None` for a failure the
 /// host has no specific message for (it stays [`StackError::Http`]).
-fn reason_of(status: u16, entries: &[ErrorEntry]) -> Option<WebhookErrorReason> {
+pub(super) fn reason_of(status: u16, entries: &[ErrorEntry]) -> Option<WebhookErrorReason> {
     match status {
         409 => entries.iter().find_map(|entry| {
             let code = entry.code.as_deref()?;

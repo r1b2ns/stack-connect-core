@@ -82,6 +82,9 @@ pub(crate) enum ApiKeyOnly {
     /// Webhooks, their pings and deliveries, and build uploads: not verified
     /// through the web session's iris API.
     Webhooks,
+    /// An app's App Store Server Notifications URLs: not verified through
+    /// the web session's iris API.
+    ServerNotificationUrls,
 }
 
 impl ApiKeyOnly {
@@ -100,6 +103,11 @@ impl ApiKeyOnly {
             Self::Webhooks => {
                 "App Store Connect webhooks are not available for an account signed in with \
                  an Apple ID; connect the account with an App Store Connect API key to use them"
+            }
+            Self::ServerNotificationUrls => {
+                "App Store Server Notifications URLs are not available for an account signed \
+                 in with an Apple ID; connect the account with an App Store Connect API key to \
+                 use them"
             }
         }
     }

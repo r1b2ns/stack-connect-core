@@ -3,6 +3,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::audit::{AuditBinding, AuditTarget};
+use crate::domain::server_notifications::{
+    AppServerNotificationUrls, AppServerNotificationUrlsUpdate,
+};
 use crate::domain::webhooks::{
     BuildUploadInfo, WebhookCreate, WebhookDeliveryInfo, WebhookInfo, WebhookUpdate,
 };
@@ -58,11 +61,25 @@ pub(crate) trait WebhooksImpl: Send + Sync {
         &self,
         build_upload_id: String,
     ) -> Result<BuildUploadInfo, StackError>;
+
+    /// An app's App Store Server Notifications URLs.
+    async fn fetch_server_notification_urls(
+        &self,
+        app_id: String,
+    ) -> Result<AppServerNotificationUrls, StackError>;
+
+    /// Changes the server-notification attributes `update` changes.
+    async fn update_server_notification_urls(
+        &self,
+        app_id: String,
+        update: AppServerNotificationUrlsUpdate,
+    ) -> Result<AppServerNotificationUrls, StackError>;
 }
 
 /// UniFFI-exported Webhooks capability handle: an app's App Store Connect
-/// webhooks, their test pings and deliveries, and the build uploads their
-/// `BUILD_UPLOAD_STATE_UPDATED` events point at. A thin, binding-friendly
+/// webhooks, their test pings and deliveries, the build uploads their
+/// `BUILD_UPLOAD_STATE_UPDATED` events point at, and the app's App Store
+/// Server Notifications URLs. A thin, binding-friendly
 /// wrapper around a boxed [`WebhooksImpl`]; async work runs on the tokio
 /// runtime. Reached via [`crate::service::provider::Provider::webhooks`].
 ///
@@ -238,6 +255,51 @@ impl Webhooks {
             .run(
                 "webhooks.fetch_build_upload",
                 self.inner.fetch_build_upload(build_upload_id),
+            )
+            .await
+    }
+
+    /// Reads an app's App Store Server Notifications URLs (production and
+    /// sandbox, each with its `"V1"`/`"V2"` version); a field that is empty
+    /// in App Store Connect is `None`. Needs the Account Holder, Admin or
+    /// App Manager role.
+    ///
+    /// # Errors
+    /// See [`Webhooks`]; `NotFound` for an unknown app.
+    pub async fn fetch_server_notification_urls(
+        &self,
+        app_id: String,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        self.audit
+            .run(
+                "webhooks.fetch_server_notification_urls",
+                self.inner.fetch_server_notification_urls(app_id),
+            )
+            .await
+    }
+
+    /// Changes an app's App Store Server Notifications URLs: only the fields
+    /// of `update` that are not `Keep` are sent, a `Clear` as `null`; takes
+    /// effect immediately and returns the URLs as App Store Connect now
+    /// reports them. An empty `update` sends no change and returns the URLs
+    /// as [`Self::fetch_server_notification_urls`] reads them.
+    ///
+    /// The call overwrites whatever is set: to only fill an empty field,
+    /// read first and send a change for the `None` fields alone.
+    ///
+    /// # Errors
+    /// See [`Webhooks`]; typically `InvalidAttribute` (409/422) on a URL that
+    /// is not HTTPS or a version other than `"V1"`/`"V2"`. Error messages
+    /// never echo the URLs `update` sets.
+    pub async fn update_server_notification_urls(
+        &self,
+        app_id: String,
+        update: AppServerNotificationUrlsUpdate,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        self.audit
+            .run(
+                "webhooks.update_server_notification_urls",
+                self.inner.update_server_notification_urls(app_id, update),
             )
             .await
     }

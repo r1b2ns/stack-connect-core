@@ -54,10 +54,13 @@ pub enum StackError {
     SessionExpired { message: String },
 
     /// An App Store Connect webhook endpoint (`/v1/webhooks`,
-    /// `/v1/webhookPings`, `/v1/webhookDeliveries`, `/v1/buildUploads`)
-    /// refused the request for a reason the host shows specifically: see
-    /// [`WebhookErrorReason`]. `status` is the HTTP status and `message` App
-    /// Store Connect's `errors[].detail` (or the raw body when it has none).
+    /// `/v1/webhookPings`, `/v1/webhookDeliveries`, `/v1/buildUploads`), or
+    /// the App Store Server Notifications URLs of an app (`/v1/apps/{id}`
+    /// through [`crate::Webhooks`]), refused the request for a reason the
+    /// host shows specifically: see [`WebhookErrorReason`]. `status` is the
+    /// HTTP status and `message` App Store Connect's `errors[].detail` (or the
+    /// raw body when it has none); for the server-notification URLs the
+    /// message never echoes a URL the request set.
     /// Any other failure of these endpoints stays [`StackError::Http`]; a
     /// pending-agreements 403 stays [`StackError::PendingAgreements`].
     ///
@@ -79,10 +82,12 @@ pub enum WebhookErrorReason {
     /// maximum number of webhooks (10). Nothing was created.
     TooManyWebhooks,
     /// HTTP 409 `ENTITY_ERROR.ATTRIBUTE.INVALID`: an attribute was rejected,
-    /// e.g. a URL that is not HTTPS or carries a user and password.
+    /// e.g. a URL that is not HTTPS or carries a user and password. For the
+    /// App Store Server Notifications URLs also any `ENTITY_ERROR.ATTRIBUTE.*`
+    /// 409 and any 422 (e.g. a version other than `V1`/`V2`).
     InvalidAttribute,
-    /// HTTP 403: the key's role may not manage webhooks (Account Holder,
-    /// Admin or App Manager required).
+    /// HTTP 403: the key's role may not manage webhooks or the app's server
+    /// notification URLs (Account Holder, Admin or App Manager required).
     Forbidden,
     /// HTTP 401: App Store Connect did not accept the key.
     Unauthorized,

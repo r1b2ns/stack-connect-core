@@ -10,6 +10,7 @@ mod beta_feedback;
 mod client;
 mod normalize;
 mod provider;
+mod server_notifications;
 mod stores;
 mod webhooks;
 

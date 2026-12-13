@@ -69,6 +69,9 @@ pub use auth::apple_session::flow::{
     AppleCodeDelivery, AppleCodeMethod, AppleSignInStep, AppleTrustedPhone,
 };
 pub use auth::apple_session::session::AppleTeam;
+pub use domain::server_notifications::{
+    AppServerNotificationUrls, AppServerNotificationUrlsUpdate, ServerNotificationFieldChange,
+};
 pub use domain::stores::{
     AppAccess, BuildState, MemberState, ReleaseChannel, ReleaseStatus, Rollout, StoreApp,
     StoreAppDetails, StoreBuild, StoreBuildDetails, StoreCapability, StoreListing,

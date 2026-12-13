@@ -1,3 +1,4 @@
+pub(crate) mod server_notifications;
 pub(crate) mod stores;
 pub(crate) mod webhooks;
 

@@ -6,6 +6,9 @@ use super::auth::SessionAuth;
 use super::client::AppStoreClient;
 use super::stores::AppStoreStores;
 use crate::auth::es256::{AppStoreAuthenticator, KeyScope};
+use crate::domain::server_notifications::{
+    AppServerNotificationUrls, AppServerNotificationUrlsUpdate,
+};
 use crate::domain::webhooks::{
     BuildUploadInfo, WebhookCreate, WebhookDeliveryInfo, WebhookInfo, WebhookUpdate,
 };
@@ -325,6 +328,23 @@ impl WebhooksImpl for AppStoreWebhooks {
         build_upload_id: String,
     ) -> Result<BuildUploadInfo, StackError> {
         self.client.fetch_build_upload(&build_upload_id).await
+    }
+
+    async fn fetch_server_notification_urls(
+        &self,
+        app_id: String,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        self.client.fetch_server_notification_urls(&app_id).await
+    }
+
+    async fn update_server_notification_urls(
+        &self,
+        app_id: String,
+        update: AppServerNotificationUrlsUpdate,
+    ) -> Result<AppServerNotificationUrls, StackError> {
+        self.client
+            .update_server_notification_urls(&app_id, &update)
+            .await
     }
 }
 
@@ -1714,6 +1734,73 @@ mod tests {
     fn exposes_webhooks_capability_handle() {
         assert!(provider().webhooks().is_some());
         assert!(provider().capabilities().contains(&Capability::Webhooks));
+    }
+
+    #[tokio::test]
+    async fn webhooks_handle_delegates_server_notification_urls_to_the_client() {
+        use crate::domain::server_notifications::ServerNotificationFieldChange;
+
+        let server = MockServer::start().await;
+        let app = |version: &str| {
+            serde_json::json!({
+                "data": { "type": "apps", "id": "app-1",
+                          "attributes": { "subscriptionStatusUrlVersion": version } }
+            })
+        };
+        Mock::given(method("GET"))
+            .and(path("/v1/apps/app-1"))
+            .and(query_param(
+                "fields[apps]",
+                "subscriptionStatusUrl,subscriptionStatusUrlVersion,\
+                 subscriptionStatusUrlForSandbox,subscriptionStatusUrlVersionForSandbox",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(app("V1")))
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("PATCH"))
+            .and(path("/v1/apps/app-1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(app("V2")))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let auth = AppStoreAuthenticator::new(
+            KeyScope::from_issuer_id(Some("issuer")),
+            "kid".into(),
+            PRIVATE_P8.to_vec(),
+        );
+        let p = AppStoreProvider {
+            client: Arc::new(AppStoreClient::with_base_url(auth, server.uri())),
+        };
+        let webhooks = p.webhooks().unwrap();
+
+        assert_eq!(
+            webhooks
+                .fetch_server_notification_urls("app-1".into())
+                .await
+                .unwrap()
+                .production_version
+                .as_deref(),
+            Some("V1")
+        );
+        assert_eq!(
+            webhooks
+                .update_server_notification_urls(
+                    "app-1".into(),
+                    AppServerNotificationUrlsUpdate {
+                        production_version: ServerNotificationFieldChange::Set {
+                            value: "V2".into()
+                        },
+                        ..AppServerNotificationUrlsUpdate::default()
+                    },
+                )
+                .await
+                .unwrap()
+                .production_version
+                .as_deref(),
+            Some("V2")
+        );
     }
 
     #[tokio::test]
