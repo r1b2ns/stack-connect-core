@@ -49,6 +49,9 @@ const EMPTY_DRAFT_NOT_REMOVABLE_MESSAGE: &str =
     "This review submission has no items and can't be removed through the App \
      Store Connect API. Remove it from the App Store Connect website.";
 
+/// The largest `limit` App Store Connect accepts on `GET /v1/builds`.
+const MAX_BUILDS_PAGE_SIZE: u32 = 200;
+
 /// A JSON:API document page of `apps` resources.
 #[derive(Deserialize)]
 struct AppsResponse {
@@ -4139,14 +4142,17 @@ impl AppStoreClient {
         })
     }
 
-    /// Lists the builds for `app_id`, newest first (by upload date), mapping each
-    /// into an enriched [`BuildInfo`] with `app_id` set from the parameter.
+    /// Lists the newest `limit` builds for `app_id` (by upload date, newest
+    /// first), mapping each into an enriched [`BuildInfo`] with `app_id` set from
+    /// the parameter. `limit` is the total returned, not the page size.
     ///
-    /// `GET /v1/builds?filter[app]={app_id}&sort=-uploadedDate&limit={limit}\
+    /// `GET /v1/builds?filter[app]={app_id}&sort=-uploadedDate\
+    /// &limit={min(limit, 200)}\
     /// &include=preReleaseVersion,buildBetaDetail,betaAppReviewSubmission`,
-    /// following `links.next` pagination until exhausted. The `include` resolves
-    /// the marketing version / platform / build states / review state / icon
-    /// enrichment from each page's `included[]`.
+    /// following `links.next` only until `limit` builds are read (the result is
+    /// truncated to `limit`). `limit` `0` returns an empty list without a
+    /// request. The `include` resolves the marketing version / platform / build
+    /// states / review state / icon enrichment from each page's `included[]`.
     ///
     /// # Errors
     /// [`StackError::Http`] on a non-2xx page, [`StackError::Decode`] on malformed
@@ -4156,12 +4162,16 @@ impl AppStoreClient {
         app_id: &str,
         limit: u32,
     ) -> Result<Vec<BuildInfo>, StackError> {
+        let wanted = usize::try_from(limit).unwrap_or(usize::MAX);
+        let page_size = limit.min(MAX_BUILDS_PAGE_SIZE);
         let mut builds = Vec::new();
-        let mut next_url = Some(format!(
-            "{}/v1/builds?filter[app]={app_id}&sort=-uploadedDate&limit={limit}\
-             &include=preReleaseVersion,buildBetaDetail,betaAppReviewSubmission",
-            self.base_url
-        ));
+        let mut next_url = (wanted > 0).then(|| {
+            format!(
+                "{}/v1/builds?filter[app]={app_id}&sort=-uploadedDate&limit={page_size}\
+                 &include=preReleaseVersion,buildBetaDetail,betaAppReviewSubmission",
+                self.base_url
+            )
+        });
 
         while let Some(url) = next_url {
             let body = self.get_page(&url).await?;
@@ -4170,10 +4180,15 @@ impl AppStoreClient {
             let index = IncludedIndex::from_included(page.included);
             builds.extend(page.data.iter().map(|b| build_info_from(b, app_id, &index)));
 
-            // `links.next` is an absolute URL; follow it verbatim until absent.
-            next_url = page.links.next.filter(|u| !u.is_empty());
+            // `links.next` is an absolute URL; follow it verbatim until absent
+            // or until enough builds are read.
+            next_url = page
+                .links
+                .next
+                .filter(|u| !u.is_empty() && builds.len() < wanted);
         }
 
+        builds.truncate(wanted);
         Ok(builds)
     }
 
@@ -11380,6 +11395,122 @@ mod tests {
         assert!(second.external_build_state.is_none());
         assert!(second.beta_review_state.is_none());
         assert!(second.icon_url.is_none());
+    }
+
+    /// A `GET /v1/builds` page holding builds `ids`, with `next` as `links.next`.
+    fn builds_page(ids: &[&str], next: Option<&str>) -> serde_json::Value {
+        let data: Vec<serde_json::Value> = ids
+            .iter()
+            .map(|id| serde_json::json!({ "type": "builds", "id": id, "attributes": {} }))
+            .collect();
+        let links = next.map_or_else(
+            || serde_json::json!({}),
+            |n| serde_json::json!({ "next": n }),
+        );
+        serde_json::json!({ "data": data, "links": links })
+    }
+
+    /// Mounts a two-page `GET /v1/builds` listing: page 1 (no cursor, sent with
+    /// `limit={first_limit}`) holds `first`, page 2 (`cursor=PAGE2`) holds
+    /// `second` and ends the listing. Page 1 expects one request and page 2
+    /// `hits_second`, verified when the server drops.
+    async fn mount_two_build_pages(
+        server: &MockServer,
+        first_limit: &str,
+        first: &[&str],
+        second: &[&str],
+        hits_second: u64,
+    ) {
+        let next = format!("{}/v1/builds?cursor=PAGE2", server.uri());
+        Mock::given(method("GET"))
+            .and(path("/v1/builds"))
+            .and(query_param("filter[app]", "APP1"))
+            .and(query_param("sort", "-uploadedDate"))
+            .and(query_param("limit", first_limit))
+            .and(wiremock::matchers::query_param_is_missing("cursor"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(builds_page(first, Some(&next))))
+            .expect(1)
+            .mount(server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/v1/builds"))
+            .and(query_param("cursor", "PAGE2"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(builds_page(second, None)))
+            .expect(hits_second)
+            .mount(server)
+            .await;
+    }
+
+    fn build_ids(builds: &[BuildInfo]) -> Vec<&str> {
+        builds.iter().map(|b| b.id.as_str()).collect()
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_stops_mid_second_page_at_limit() {
+        let server = MockServer::start().await;
+        mount_two_build_pages(&server, "3", &["b1", "b2"], &["b3", "b4"], 1).await;
+
+        let builds = client(server.uri()).fetch_builds("APP1", 3).await.unwrap();
+
+        assert_eq!(build_ids(&builds), ["b1", "b2", "b3"]);
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_does_not_follow_next_once_limit_is_read() {
+        let server = MockServer::start().await;
+        mount_two_build_pages(&server, "2", &["b1", "b2"], &["b3"], 0).await;
+
+        let builds = client(server.uri()).fetch_builds("APP1", 2).await.unwrap();
+
+        assert_eq!(build_ids(&builds), ["b1", "b2"]);
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_returns_all_when_limit_exceeds_total() {
+        let server = MockServer::start().await;
+        mount_two_build_pages(&server, "10", &["b1", "b2"], &["b3"], 1).await;
+
+        let builds = client(server.uri()).fetch_builds("APP1", 10).await.unwrap();
+
+        assert_eq!(build_ids(&builds), ["b1", "b2", "b3"]);
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_truncates_an_oversized_page_to_limit() {
+        // A server that ignores `limit` and answers with more builds than asked.
+        let server = MockServer::start().await;
+        mount_two_build_pages(&server, "2", &["b1", "b2", "b3"], &["b4"], 0).await;
+
+        let builds = client(server.uri()).fetch_builds("APP1", 2).await.unwrap();
+
+        assert_eq!(build_ids(&builds), ["b1", "b2"]);
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_caps_page_size_at_api_maximum() {
+        let server = MockServer::start().await;
+        mount_two_build_pages(&server, "200", &["b1"], &["b2"], 1).await;
+
+        let builds = client(server.uri())
+            .fetch_builds("APP1", 500)
+            .await
+            .unwrap();
+
+        assert_eq!(build_ids(&builds), ["b1", "b2"]);
+    }
+
+    #[tokio::test]
+    async fn fetch_builds_with_zero_limit_sends_no_request() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(builds_page(&["b1"], None)))
+            .expect(0)
+            .mount(&server)
+            .await;
+
+        let builds = client(server.uri()).fetch_builds("APP1", 0).await.unwrap();
+
+        assert!(builds.is_empty());
     }
 
     #[tokio::test]

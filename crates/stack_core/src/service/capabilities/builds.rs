@@ -19,7 +19,8 @@ use crate::error::StackError;
 /// groups) — see RUST_CORE_PLAN.md Phase 2.
 #[async_trait]
 pub(crate) trait BuildsImpl: Send + Sync {
-    /// Lists the builds for `app_id`, newest first, up to `limit`.
+    /// Lists the newest `limit` builds for `app_id`, newest first. `limit` is the
+    /// total returned, not a page size.
     async fn fetch_builds(&self, app_id: String, limit: u32) -> Result<Vec<BuildInfo>, StackError>;
 
     /// Fetches a single page of builds for `app_id`, optionally filtered by
@@ -105,8 +106,9 @@ impl Builds {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Builds {
-    /// Lists the builds for `app_id`, newest first (by upload date), up to
-    /// `limit`.
+    /// Lists the newest `limit` builds for `app_id`, newest first (by upload
+    /// date). `limit` is the total returned, not a page size: pages are read
+    /// only until `limit` builds are in hand, and `0` returns an empty list.
     ///
     /// # Errors
     /// [`StackError::Http`] on a non-2xx page, [`StackError::Decode`] on malformed
