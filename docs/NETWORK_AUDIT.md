@@ -160,6 +160,7 @@ Firebase handles:
 | --- | --- |
 | `firebase_projects` | `firebase_projects.fetch_projects`, `firebase_projects.fetch_project`, `firebase_projects.fetch_analytics_property` |
 | `firebase_apps` | `firebase_apps.fetch_apps`, `firebase_apps.create_app`, `firebase_apps.update_display_name`, `firebase_apps.remove_app`, `firebase_apps.fetch_config` |
+| `remote_config` | `remote_config.fetch_template`, `remote_config.publish`, `remote_config.validate`, `remote_config.append_condition`, `remote_config.replace_condition`, `remote_config.fetch_versions`, `remote_config.fetch_snapshot` |
 
 Capability handles:
 

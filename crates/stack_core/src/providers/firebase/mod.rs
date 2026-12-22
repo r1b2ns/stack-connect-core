@@ -4,3 +4,4 @@
 pub(crate) mod apps;
 pub(crate) mod projects;
 pub(crate) mod provider;
+pub(crate) mod remote_config;

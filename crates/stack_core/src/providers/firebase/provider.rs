@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use super::apps::FirebaseApps;
 use super::projects::{self, FirebaseProjects};
+use super::remote_config::RemoteConfigTemplates;
 use crate::audit::{AuditBinding, AuditTarget};
 use crate::providers::google::client::GoogleClient;
 use crate::providers::google::error::GoogleApiError;
@@ -63,6 +64,14 @@ impl FirebaseProvider {
     pub fn apps(&self) -> Arc<FirebaseApps> {
         let (client, audit) = self.parts();
         FirebaseApps::new(client, audit)
+    }
+
+    /// The Remote Config template of a project and its history. Each call
+    /// makes a handle with an empty memory of versions: keep the one a
+    /// history screen uses.
+    pub fn remote_config(&self) -> Arc<RemoteConfigTemplates> {
+        let (client, audit) = self.parts();
+        RemoteConfigTemplates::new(client, audit)
     }
 }
 

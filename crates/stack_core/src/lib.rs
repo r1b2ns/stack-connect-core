@@ -120,6 +120,36 @@ pub use providers::firebase::projects::{
     AnalyticsPropertyInfo, FirebaseProjectInfo, FirebaseProjectState, FirebaseProjects,
 };
 pub use providers::firebase::provider::FirebaseProvider;
+pub use providers::firebase::remote_config::contents::{
+    remote_config_contents, RemoteConfigContents, RemoteConfigContentsGroup,
+    RemoteConfigContentsParameter, RemoteConfigPrioritizedCondition,
+};
+pub use providers::firebase::remote_config::diff::{
+    RemoteConfigChangeKind, RemoteConfigConditionChange, RemoteConfigConditionField,
+    RemoteConfigConditionOrderChange, RemoteConfigDiff, RemoteConfigGroupChange,
+    RemoteConfigMovedCondition, RemoteConfigParameterChange, RemoteConfigParameterField,
+    RemoteConfigValueChange,
+};
+pub use providers::firebase::remote_config::differ::remote_config_diff;
+pub use providers::firebase::remote_config::json_text::format_json;
+pub use providers::firebase::remote_config::line_diff::{
+    TextDiffHunk, TextDiffLine, TextDiffLineKind,
+};
+pub use providers::firebase::remote_config::model::{
+    RemoteConfigConditionInfo, RemoteConfigGroupInfo, RemoteConfigParameterInfo,
+    RemoteConfigRevision, RemoteConfigTagColor, RemoteConfigTemplateInfo, RemoteConfigValueContent,
+    RemoteConfigValueInfo, RemoteConfigValueType, RemoteConfigVariantInfo,
+};
+pub use providers::firebase::remote_config::snapshot::{
+    remote_config_snapshot, RemoteConfigSnapshotInfo,
+};
+pub use providers::firebase::remote_config::text_change::{
+    remote_config_line_change, remote_config_text_change, RemoteConfigTextChange,
+};
+pub use providers::firebase::remote_config::version::{
+    is_remote_config_version_older, RemoteConfigAuthor, RemoteConfigOrigin, RemoteConfigVersionInfo,
+};
+pub use providers::firebase::remote_config::{RemoteConfigTemplates, RemoteConfigVersionPage};
 pub use providers::google::error::{GoogleApiError, GoogleRefusal, GoogleRefusalReason};
 pub use service::capabilities::analytics::Analytics;
 pub use service::capabilities::app_details::AppDetails;
