@@ -64,6 +64,18 @@ pub(crate) async fn mount_token(server: &MockServer, times: u64) {
         .await;
 }
 
+/// The JSON bodies `server` received at `at`, in order.
+pub(crate) async fn bodies_sent_to(server: &MockServer, at: &str) -> Vec<serde_json::Value> {
+    server
+        .received_requests()
+        .await
+        .unwrap()
+        .iter()
+        .filter(|request| request.url.path() == at)
+        .map(|request| serde_json::from_slice(&request.body).unwrap())
+        .collect()
+}
+
 /// A [`DebugLogger`] that keeps every line, in order.
 #[derive(Default)]
 pub(crate) struct CapturingLogger {

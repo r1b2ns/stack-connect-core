@@ -159,6 +159,7 @@ Firebase handles:
 | Handle | Operations |
 | --- | --- |
 | `firebase_projects` | `firebase_projects.fetch_projects`, `firebase_projects.fetch_project`, `firebase_projects.fetch_analytics_property` |
+| `firebase_apps` | `firebase_apps.fetch_apps`, `firebase_apps.create_app`, `firebase_apps.update_display_name`, `firebase_apps.remove_app`, `firebase_apps.fetch_config` |
 
 Capability handles:
 

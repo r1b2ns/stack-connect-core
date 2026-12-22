@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use super::apps::FirebaseApps;
 use super::projects::{self, FirebaseProjects};
 use crate::audit::{AuditBinding, AuditTarget};
 use crate::providers::google::client::GoogleClient;
@@ -56,6 +57,12 @@ impl FirebaseProvider {
     pub fn projects(&self) -> Arc<FirebaseProjects> {
         let (client, audit) = self.parts();
         FirebaseProjects::new(client, audit)
+    }
+
+    /// The iOS, Android and web apps of a project.
+    pub fn apps(&self) -> Arc<FirebaseApps> {
+        let (client, audit) = self.parts();
+        FirebaseApps::new(client, audit)
     }
 }
 

@@ -212,7 +212,9 @@ impl GoogleClient {
     /// [`GoogleApiError::Core`] when no token could be had or the transport
     /// failed, [`GoogleApiError::Refused`] for a non-2xx answer.
     pub(crate) async fn send(&self, request: &GoogleRequest) -> Result<HttpReply, GoogleApiError> {
-        let mut reply = self.send_authorized(request).await?;
+        // Boxed: callers run several of these at once, and the transport's
+        // future is large enough to matter on a small worker stack.
+        let mut reply = Box::pin(self.send_authorized(request)).await?;
         if reply.status == StatusCode::UNAUTHORIZED && self.auth.retries_unauthorized() {
             logging::info(target::AUTH, || {
                 format!(
@@ -221,7 +223,7 @@ impl GoogleClient {
                 )
             });
             self.auth.invalidate().await;
-            reply = audit::scope::attempt(2, self.send_authorized(request)).await?;
+            reply = Box::pin(audit::scope::attempt(2, self.send_authorized(request))).await?;
         }
         if reply.status.is_success() {
             return Ok(reply);

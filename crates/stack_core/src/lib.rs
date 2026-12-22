@@ -112,6 +112,10 @@ pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::firebase::apps::{
+    FirebaseAppConfigFile, FirebaseAppKind, FirebaseApps, FirebaseAppsFailure, FirebaseAppsResult,
+    FirebasePlatformApp, NewFirebaseApp,
+};
 pub use providers::firebase::projects::{
     AnalyticsPropertyInfo, FirebaseProjectInfo, FirebaseProjectState, FirebaseProjects,
 };
