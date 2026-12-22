@@ -22,15 +22,15 @@ mod ports;
 mod providers;
 mod service;
 
-// The encrypted container of `.scexport` and `.scbackup` files, and the
-// `.scexport` payload of the Flutter binding on top of it (cross-compatible with
-// iOS). Consumed by the FRB facade; also compiled under `cargo test` so their
-// unit tests run by default. Kept out of the default iOS staticlib build (no
-// consumer there) to avoid pulling the crypto stack in unused.
+// The encrypted container of `.scexport` and `.scbackup` files, byte-compatible
+// with the iOS app, and its UniFFI surface.
+mod export_container;
+mod export_file;
+
+// The `.scexport` payload of the Flutter binding. Consumed by the FRB facade;
+// also compiled under `cargo test` so its unit tests run by default.
 #[cfg(any(feature = "frb", test))]
 mod crypto;
-#[cfg(any(feature = "frb", test))]
-mod export_container;
 
 // Second binding: flutter_rust_bridge (Dart). Entirely behind the `frb` feature
 // (default OFF) so the iOS staticlib and the default test build are unaffected.
@@ -99,6 +99,10 @@ pub use domain::{
     ScreenshotSetInfo, StoreListingInfo, TrackInfo, TrackReleaseInfo,
 };
 pub use error::{StackError, WebhookErrorReason};
+pub use export_file::{
+    decrypt_scexport, encrypt_scexport, open_export_container, seal_export_container,
+    ExportFileError, ScexportFile,
+};
 pub use facade::{
     available_services, connect, connect_with_access_token, connect_with_apple_session,
     credential_schema, make_sync_service, set_core_logger,

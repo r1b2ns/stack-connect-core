@@ -256,6 +256,22 @@ and masks secrets itself; the core logs none of it. Without a sink nothing is ca
 The Flutter binding does not expose it. Entry fields, body states, credential hints and
 the full list of operation names: [docs/NETWORK_AUDIT.md](docs/NETWORK_AUDIT.md).
 
+## Encrypted files
+
+`.scexport` (one account) and `.scbackup` (full backup) share one container, byte-compatible
+with the iOS app (`export_container.rs` documents it). UniFFI exports:
+
+- `decrypt_scexport(file, password)` / `encrypt_scexport(account, password)`: a `.scexport` as
+  a `ScexportFile` record. It keeps every field of the file and its own credential keys
+  (`issuerID`, `serviceAccountJSON`, …), which are not the `credential_schema` keys.
+- `open_export_container(file, password)` / `seal_export_container(plaintext, password)`: the
+  container alone, as raw bytes, for the `.scbackup` JSON the host owns. An empty password is
+  how a backup "without a password" is written.
+
+Failures are `ExportFileError`. Each call derives a key (about 600,000 PBKDF2 rounds): run it
+off the main thread. The Flutter binding keeps its own `decrypt_scexport` / `encrypt_scexport`,
+which carry fewer fields and use the schema keys.
+
 ## Layout
 
 ```
@@ -268,7 +284,9 @@ crates/stack_core/                    # the core crate
                                       #   session blob, Developer Portal teams
     auth/token.rs                     # token cache primitives shared by the authenticators
     apple_id.rs                       # AppleIdSignIn: the exported sign-in object
-    crypto.rs                         # .scexport account-export crypto (AES-GCM, v1/v2/v3)
+    export_container.rs               # encrypted container of .scexport / .scbackup files (AES-GCM, v1/v2/v3)
+    export_file.rs                    # UniFFI surface: decrypt/encrypt_scexport, open/seal_export_container
+    crypto.rs                         # .scexport payload of the Flutter binding (feature = "frb")
     http_debug.rs                     # shared HTTP send + debug tracing (runnable cURL; capped, body-less variant for HTML pages)
     audit/                            # network audit (NetworkAuditSink): task-local scope, entry recorder, credential hints
     logging/                          # host log sink (CoreLogger): levels, targets, redaction, HTTP line formats

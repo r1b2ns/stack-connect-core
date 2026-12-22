@@ -190,4 +190,18 @@ guard auditSink.entries.isEmpty else {
 }
 print("ok: connect(auditSink:) and AppleIdSignIn(auditSink:) accept a Swift NetworkAuditSink")
 
+// Encrypted files: the raw container and its typed error cross the FFI.
+do {
+    let sealed = try sealExportContainer(plaintext: Data("{}".utf8), password: "")
+    guard try openExportContainer(file: sealed, password: "") == Data("{}".utf8) else {
+        fail("the export container did not round-trip")
+    }
+    _ = try openExportContainer(file: sealed, password: "wrong")
+    fail("expected a wrong password to be rejected")
+} catch ExportFileError.InvalidPassword {
+    print("ok: the export container round-trips and a wrong password -> .InvalidPassword")
+} catch {
+    fail("unexpected error: \(error)")
+}
+
 print("SMOKE PASSED")
