@@ -1,0 +1,26 @@
+{
+  "appsBundles" : [
+    "com.example.alpha",
+    "com.example.beta"
+  ],
+  "createdAt" : "2026-01-02T03:04:05Z",
+  "credentials" : {
+    "issuerID" : "00000000-0000-0000-0000-000000000000",
+    "privateKey" : "-----BEGIN PRIVATE KEY-----\nFICTIONAL\/KEY\n-----END PRIVATE KEY-----",
+    "privateKeyID" : "FAKEKEY001"
+  },
+  "expirationDate" : "2027-12-31T23:59:59Z",
+  "id" : "11111111-2222-3333-4444-555555555555",
+  "name" : "Equipe Fictícia",
+  "providerType" : "apple",
+  "role" : "developer",
+  "rules" : {
+    "analytics" : [
+
+    ],
+    "apps" : [
+      "view",
+      "edit"
+    ]
+  }
+}

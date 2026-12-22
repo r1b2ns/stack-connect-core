@@ -22,12 +22,15 @@ mod ports;
 mod providers;
 mod service;
 
-// `.scexport` account-export crypto (cross-compatible with iOS). Consumed by the
-// FRB facade; also compiled under `cargo test` so its unit tests run by default.
-// Kept out of the default iOS staticlib build (no consumer there) to avoid
-// pulling the crypto stack in unused.
+// The encrypted container of `.scexport` and `.scbackup` files, and the
+// `.scexport` payload of the Flutter binding on top of it (cross-compatible with
+// iOS). Consumed by the FRB facade; also compiled under `cargo test` so their
+// unit tests run by default. Kept out of the default iOS staticlib build (no
+// consumer there) to avoid pulling the crypto stack in unused.
 #[cfg(any(feature = "frb", test))]
 mod crypto;
+#[cfg(any(feature = "frb", test))]
+mod export_container;
 
 // Second binding: flutter_rust_bridge (Dart). Entirely behind the `frb` feature
 // (default OFF) so the iOS staticlib and the default test build are unaffected.
