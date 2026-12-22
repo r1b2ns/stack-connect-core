@@ -154,7 +154,7 @@ Provider, sync and sign-in:
 | `apple_id` | `apple_id.start`, `apple_id.request_sms`, `apple_id.submit_code` |
 | `firebase` | `firebase.validate` |
 
-Firebase handles:
+Firebase and Pub/Sub handles:
 
 | Handle | Operations |
 | --- | --- |
@@ -162,6 +162,8 @@ Firebase handles:
 | `firebase_apps` | `firebase_apps.fetch_apps`, `firebase_apps.create_app`, `firebase_apps.update_display_name`, `firebase_apps.remove_app`, `firebase_apps.fetch_config` |
 | `remote_config` | `remote_config.fetch_template`, `remote_config.publish`, `remote_config.validate`, `remote_config.append_condition`, `remote_config.replace_condition`, `remote_config.fetch_versions`, `remote_config.fetch_snapshot` |
 | `google_analytics` | `google_analytics.fetch_dashboard`, `google_analytics.fetch_summary`, `google_analytics.fetch_active_users` |
+| `cloud_messaging` | `cloud_messaging.send`, `cloud_messaging.fetch_delivery_data` |
+| `app_distribution` | `app_distribution.fetch_releases` |
 
 Capability handles:
 

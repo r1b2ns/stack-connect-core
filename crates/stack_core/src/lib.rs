@@ -117,9 +117,16 @@ pub use providers::firebase::analytics::{
     AnalyticsKeyMetricsInfo, AnalyticsRankedInfo, AnalyticsRealtimeInfo, AnalyticsSummaryInfo,
     AnalyticsVersionStabilityInfo, AnalyticsVersionStabilityRow, GoogleAnalyticsReports,
 };
+pub use providers::firebase::app_distribution::{
+    AppDistributionReleaseInfo, AppDistributionReleases,
+};
 pub use providers::firebase::apps::{
     FirebaseAppConfigFile, FirebaseAppKind, FirebaseApps, FirebaseAppsFailure, FirebaseAppsResult,
     FirebasePlatformApp, NewFirebaseApp,
+};
+pub use providers::firebase::messaging::{
+    cloud_message_topic, CloudMessage, CloudMessageDeliveryDay, CloudMessageDeliveryPage,
+    CloudMessageTarget, CloudMessaging,
 };
 pub use providers::firebase::projects::{
     AnalyticsPropertyInfo, FirebaseProjectInfo, FirebaseProjectState, FirebaseProjects,

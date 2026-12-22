@@ -3,7 +3,9 @@
 use std::sync::Arc;
 
 use super::analytics::GoogleAnalyticsReports;
+use super::app_distribution::AppDistributionReleases;
 use super::apps::FirebaseApps;
+use super::messaging::CloudMessaging;
 use super::projects::{self, FirebaseProjects};
 use super::remote_config::RemoteConfigTemplates;
 use crate::audit::{AuditBinding, AuditTarget};
@@ -79,6 +81,18 @@ impl FirebaseProvider {
     pub fn analytics(&self) -> Arc<GoogleAnalyticsReports> {
         let (client, audit) = self.parts();
         GoogleAnalyticsReports::new(client, audit)
+    }
+
+    /// Cloud Messaging: sending and delivery data.
+    pub fn messaging(&self) -> Arc<CloudMessaging> {
+        let (client, audit) = self.parts();
+        CloudMessaging::new(client, audit)
+    }
+
+    /// The App Distribution releases of an app.
+    pub fn app_distribution(&self) -> Arc<AppDistributionReleases> {
+        let (client, audit) = self.parts();
+        AppDistributionReleases::new(client, audit)
     }
 }
 
