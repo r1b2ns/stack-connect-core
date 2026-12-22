@@ -73,7 +73,7 @@ impl Timestamp {
 ///
 /// Days-to-civil-date conversion after Howard Hinnant's `civil_from_days`. No
 /// step can overflow for any `i64` input: `days` is at most about `1.1e14`.
-pub(super) fn unix_seconds_to_iso8601(seconds: i64) -> Option<String> {
+pub(in crate::providers) fn unix_seconds_to_iso8601(seconds: i64) -> Option<String> {
     let days = seconds.div_euclid(SECONDS_PER_DAY);
     let second_of_day = seconds.rem_euclid(SECONDS_PER_DAY);
     let (hour, minute, second) = (

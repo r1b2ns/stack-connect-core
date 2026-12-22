@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use super::analytics::GoogleAnalyticsReports;
 use super::apps::FirebaseApps;
 use super::projects::{self, FirebaseProjects};
 use super::remote_config::RemoteConfigTemplates;
@@ -72,6 +73,12 @@ impl FirebaseProvider {
     pub fn remote_config(&self) -> Arc<RemoteConfigTemplates> {
         let (client, audit) = self.parts();
         RemoteConfigTemplates::new(client, audit)
+    }
+
+    /// The Google Analytics reports of a project.
+    pub fn analytics(&self) -> Arc<GoogleAnalyticsReports> {
+        let (client, audit) = self.parts();
+        GoogleAnalyticsReports::new(client, audit)
     }
 }
 

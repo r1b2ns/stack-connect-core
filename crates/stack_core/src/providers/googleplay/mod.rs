@@ -33,7 +33,7 @@ mod store_page;
 mod stores;
 #[cfg(test)]
 mod test_support;
-mod timestamp;
+pub(super) mod timestamp;
 mod track_writes;
 mod users;
 
