@@ -63,6 +63,12 @@ const LEGACY_HKDF_INFO: &[u8] = b"StackConnect.Export.v1";
 /// identical to iOS.
 const PBKDF2_ITERATIONS: u32 = 600_000;
 
+/// Highest iteration count [`open`] runs for a v3 header. The header is not
+/// authenticated, so without a limit a crafted file could keep a device busy
+/// for a very long time. iOS has no limit; every file it writes uses
+/// [`PBKDF2_ITERATIONS`].
+const MAX_PBKDF2_ITERATIONS: u32 = 10_000_000;
+
 /// Per-file random salt length, in bytes.
 const SALT_LEN: usize = 16;
 /// AES-GCM nonce length, in bytes.
@@ -97,8 +103,9 @@ pub(crate) enum ContainerError {
 ///
 /// # Errors
 ///
-/// - [`ContainerError::InvalidFormat`] when the buffer is too short or lacks
-///   the `"SCEX"` magic.
+/// - [`ContainerError::InvalidFormat`] when the buffer is too short, lacks the
+///   `"SCEX"` magic, or asks for zero or more than [`MAX_PBKDF2_ITERATIONS`]
+///   iterations.
 /// - [`ContainerError::UnsupportedVersion`] for an unknown version byte.
 /// - [`ContainerError::AuthFailure`] when the password is wrong or the file is
 ///   corrupted (AES-GCM tag mismatch).
@@ -117,6 +124,9 @@ pub(crate) fn open(bytes: &[u8], password: &str) -> Result<Vec<u8>, ContainerErr
         iterations = field
             .iter()
             .fold(0u32, |value, byte| (value << 8) | u32::from(*byte));
+        if !(1..=MAX_PBKDF2_ITERATIONS).contains(&iterations) {
+            return Err(ContainerError::InvalidFormat("iterations out of range"));
+        }
         rest = after;
     }
 
@@ -350,6 +360,19 @@ mod tests {
         assert_eq!(open(&file, "pw").unwrap(), b"payload");
         replace_iterations(&mut file, FAST + 1);
         assert_eq!(open(&file, "pw"), Err(ContainerError::AuthFailure));
+    }
+
+    #[test]
+    fn rejects_an_absurd_iteration_count_before_deriving_the_key() {
+        let mut file = fast_file();
+        for iterations in [0, MAX_PBKDF2_ITERATIONS + 1, u32::MAX] {
+            replace_iterations(&mut file, iterations);
+            assert_eq!(
+                open(&file, "pw"),
+                Err(ContainerError::InvalidFormat("iterations out of range")),
+                "{iterations}"
+            );
+        }
     }
 
     #[test]
