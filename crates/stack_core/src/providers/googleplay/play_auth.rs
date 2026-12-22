@@ -1,105 +1,15 @@
-//! How a Google Play account authorizes its API calls: either a service
-//! account the core signs for ([`ServiceAccountAuthenticator`]), or the
-//! user's own Google sign-in, whose access token the host supplies
-//! ([`HostTokenAuthenticator`]).
-
-use std::sync::Arc;
+//! The Google Play side of [`GoogleAuth`]: who a call is made as, in the
+//! provider's error messages and log lines.
 
 use super::error::Principal;
-use crate::auth::host_token::HostTokenAuthenticator;
-use crate::auth::oauth_jwt::ServiceAccountAuthenticator;
-use crate::error::StackError;
-use crate::http_debug::BearerRedactingLogger;
-use crate::ports::DebugLogger;
+use crate::auth::google_auth::GoogleAuth;
 
-/// The authenticator behind a [`super::client::GooglePlayClient`]. A closed
-/// set, so an enum rather than a trait object: the transport needs to know
-/// which kind it holds (to retry a 401, to name the principal in errors, to
-/// redact the debug trace).
-pub(crate) enum PlayAuth {
-    /// A service account: the core signs a JWT-bearer assertion, exchanges it
-    /// and caches the access token. Unchanged from before host tokens existed.
-    ServiceAccount(ServiceAccountAuthenticator),
-    /// The user's own Google sign-in: the host supplies the access token
-    /// before every request; the core never caches or stores it.
-    HostToken(HostTokenAuthenticator),
-}
-
-impl From<ServiceAccountAuthenticator> for PlayAuth {
-    fn from(auth: ServiceAccountAuthenticator) -> Self {
-        Self::ServiceAccount(auth)
-    }
-}
-
-impl From<HostTokenAuthenticator> for PlayAuth {
-    fn from(auth: HostTokenAuthenticator) -> Self {
-        Self::HostToken(auth)
-    }
-}
-
-impl PlayAuth {
-    /// The bearer token for the next request.
-    ///
-    /// # Errors
-    /// The underlying authenticator's errors.
-    pub(super) async fn bearer_token(&self) -> Result<String, StackError> {
-        match self {
-            Self::ServiceAccount(auth) => auth.bearer_token().await,
-            Self::HostToken(auth) => auth.bearer_token().await,
-        }
-    }
-
-    /// Whether a request answered with 401 is worth retrying once after
-    /// [`Self::invalidate`].
-    ///
-    /// A service account drops its cached token, so a retry exchanges a fresh
-    /// one (`true`). A host token is the host's to refresh: asking again right
-    /// away would most likely return the same rejected token, so the 401 is
-    /// reported as is (`false`).
-    pub(super) fn retries_unauthorized(&self) -> bool {
-        match self {
-            Self::ServiceAccount(_) => true,
-            Self::HostToken(_) => false,
-        }
-    }
-
-    /// Drops a cached token, if this authenticator keeps one (only the
-    /// service account does).
-    pub(super) async fn invalidate(&self) {
-        match self {
-            Self::ServiceAccount(auth) => auth.invalidate().await,
-            Self::HostToken(_) => {}
-        }
-    }
-
+impl GoogleAuth {
     /// Who the calls are made as, for error messages and log lines.
     pub(super) fn principal(&self) -> Principal<'_> {
         match self {
             Self::ServiceAccount(auth) => Principal::ServiceAccount(auth.client_email()),
             Self::HostToken(_) => Principal::SignedInUser,
-        }
-    }
-
-    /// Hands the HTTP tracing sink to the authenticator, when it does HTTP of
-    /// its own (the service-account token exchange). Builder-style.
-    pub(super) fn with_debug_logger(self, logger: Option<Arc<dyn DebugLogger>>) -> Self {
-        match self {
-            Self::ServiceAccount(auth) => Self::ServiceAccount(auth.with_debug_logger(logger)),
-            host @ Self::HostToken(_) => host,
-        }
-    }
-
-    /// The tracing sink the API calls should log through. The service-account
-    /// path keeps the documented verbatim trace; a host token is the user's
-    /// own credential, so its `Authorization` header is redacted.
-    pub(super) fn api_debug_logger(
-        &self,
-        logger: Option<Arc<dyn DebugLogger>>,
-    ) -> Option<Arc<dyn DebugLogger>> {
-        match self {
-            Self::ServiceAccount(_) => logger,
-            Self::HostToken(_) => logger
-                .map(|inner| Arc::new(BearerRedactingLogger::new(inner)) as Arc<dyn DebugLogger>),
         }
     }
 }
@@ -119,8 +29,8 @@ mod tests {
     use super::super::test_support::{
         client, host_token_client, mount_token, CapturingLogger, HOST_ACCOUNT,
     };
-    use super::*;
     use crate::auth::host_token::testing::{Answer, ScriptedTokenProvider};
+    use crate::error::StackError;
     use crate::logging::testing::capture_logs;
     use crate::logging::LogLevel;
 

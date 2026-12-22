@@ -5,8 +5,8 @@ use serde::Deserialize;
 use tokio::sync::Mutex;
 
 use super::error::{local_rejection, map_google_error, with_request_context, ErrorHints};
-use super::play_auth::PlayAuth;
 use crate::audit;
+use crate::auth::google_auth::GoogleAuth;
 use crate::domain::AppInfo;
 use crate::error::StackError;
 use crate::http_debug::{send, HttpReply};
@@ -203,7 +203,7 @@ pub(crate) struct GooglePlayClient {
     /// Shared with the authenticator (one connection pool, one set of timeouts).
     http: reqwest::Client,
     /// A service account the core signs for, or a host-supplied user token.
-    auth: PlayAuth,
+    auth: GoogleAuth,
     /// Optional HTTP tracing sink. `None` by default; set via
     /// [`Self::with_debug_logger`], which also hands it to the authenticator so
     /// the token exchange is traced too.
@@ -215,7 +215,7 @@ pub(crate) struct GooglePlayClient {
 }
 
 impl GooglePlayClient {
-    pub(crate) fn new(auth: impl Into<PlayAuth>, http: reqwest::Client) -> Self {
+    pub(crate) fn new(auth: impl Into<GoogleAuth>, http: reqwest::Client) -> Self {
         Self::with_base_urls(
             auth,
             http,
@@ -225,7 +225,7 @@ impl GooglePlayClient {
     }
 
     pub(crate) fn with_base_urls(
-        auth: impl Into<PlayAuth>,
+        auth: impl Into<GoogleAuth>,
         http: reqwest::Client,
         reporting_base_url: String,
         publisher_base_url: String,
@@ -339,7 +339,7 @@ impl GooglePlayClient {
     /// the call retried once with a fresh one: Google decides token validity
     /// server-side, so a cached token can die before its `expires_in`. With a
     /// host-supplied token the 401 is reported straight away as
-    /// [`StackError::Auth`] (see [`PlayAuth::retries_unauthorized`]).
+    /// [`StackError::Auth`] (see [`GoogleAuth::retries_unauthorized`]).
     ///
     /// # Errors
     /// The authenticator's errors, [`StackError::Network`] on transport failure,

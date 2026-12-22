@@ -4,10 +4,10 @@ use std::time::Duration;
 use async_trait::async_trait;
 
 use super::client::GooglePlayClient;
-use super::play_auth::PlayAuth;
 use super::store_page::StorePageClient;
 use super::stores::GooglePlayStores;
 use super::PLAY_SCOPES;
+use crate::auth::google_auth::GoogleAuth;
 use crate::auth::host_token::HostTokenAuthenticator;
 use crate::auth::oauth_jwt::{ServiceAccountAuthenticator, ServiceAccountKey};
 use crate::domain::{
@@ -107,7 +107,7 @@ impl GooglePlayProvider {
     /// Wires one authenticator and one shared HTTP client into the API client
     /// and the store-page client.
     fn from_auth(
-        auth: PlayAuth,
+        auth: GoogleAuth,
         http: reqwest::Client,
         debug_logger: Option<Arc<dyn DebugLogger>>,
     ) -> Self {

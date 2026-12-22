@@ -57,7 +57,9 @@ const MAX_ECHOED_LABEL_LEN: usize = 40;
 /// must not be able to print it.
 pub(crate) struct ServiceAccountKey {
     client_email: String,
-    private_key_id: String,
+    /// The assertion's `kid`; `None` leaves the header out and Google tries
+    /// every key of the service account.
+    private_key_id: Option<String>,
     encoding_key: EncodingKey,
 }
 
@@ -83,6 +85,23 @@ impl ServiceAccountKey {
         private_key_id: &str,
         private_key: &str,
     ) -> Result<Self, StackError> {
+        if private_key_id.trim().is_empty() {
+            return Err(StackError::invalid_credentials("private key ID is empty"));
+        }
+        Self::parse_with_optional_key_id(client_email, Some(private_key_id), private_key)
+    }
+
+    /// [`Self::parse`] for a service whose accounts may have been saved
+    /// without a `private_key_id` (Firebase): a blank or absent one only
+    /// leaves the assertion's `kid` header out.
+    ///
+    /// # Errors
+    /// As [`Self::parse`], except for the key ID.
+    pub(crate) fn parse_with_optional_key_id(
+        client_email: &str,
+        private_key_id: Option<&str>,
+        private_key: &str,
+    ) -> Result<Self, StackError> {
         let client_email = client_email.trim();
         if client_email.is_empty() {
             return Err(StackError::invalid_credentials(
@@ -95,10 +114,10 @@ impl ServiceAccountKey {
                  from the JSON key file)",
             ));
         }
-        let private_key_id = private_key_id.trim();
-        if private_key_id.is_empty() {
-            return Err(StackError::invalid_credentials("private key ID is empty"));
-        }
+        let private_key_id = private_key_id
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string);
 
         for pem in pem_candidates(private_key)? {
             let Ok(encoding_key) = EncodingKey::from_rsa_pem(pem.as_bytes()) else {
@@ -106,7 +125,7 @@ impl ServiceAccountKey {
             };
             let key = Self {
                 client_email: client_email.to_string(),
-                private_key_id: private_key_id.to_string(),
+                private_key_id: private_key_id.clone(),
                 encoding_key,
             };
             if sign_assertion(&key, "", "", 0).is_ok() {
@@ -164,7 +183,7 @@ fn sign_assertion(
     };
 
     let mut header = Header::new(Algorithm::RS256);
-    header.kid = Some(key.private_key_id.clone());
+    header.kid = key.private_key_id.clone();
 
     encode(&header, &claims, &key.encoding_key)
         .map_err(|e| StackError::auth(format!("signing the Google OAuth assertion failed: {e}")))
@@ -888,6 +907,22 @@ mod tests {
     #[test]
     fn parse_rejects_blank_key_id() {
         assert!(parse_err(EMAIL, " \n", PKCS8_PEM).contains("private key ID"));
+    }
+
+    #[test]
+    fn an_absent_or_blank_key_id_only_leaves_the_kid_out() {
+        for kid in [None, Some(""), Some("  ")] {
+            let key = ServiceAccountKey::parse_with_optional_key_id(EMAIL, kid, PKCS8_PEM).unwrap();
+            let assertion = sign_assertion(&key, "scope", GOOGLE_TOKEN_URL, 1_000).unwrap();
+            let header = jsonwebtoken::decode_header(&assertion).unwrap();
+            assert_eq!(header.kid, None, "{kid:?}");
+            assert_eq!(header.alg, Algorithm::RS256);
+        }
+        let key =
+            ServiceAccountKey::parse_with_optional_key_id(EMAIL, Some(KID), PKCS8_PEM).unwrap();
+        let assertion = sign_assertion(&key, "scope", GOOGLE_TOKEN_URL, 1_000).unwrap();
+        let header = jsonwebtoken::decode_header(&assertion).unwrap();
+        assert_eq!(header.kid.as_deref(), Some(KID));
     }
 
     #[test]
