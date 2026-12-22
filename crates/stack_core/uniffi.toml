@@ -1,2 +1,10 @@
 [bindings.swift]
 module_name = "StackCoreRust"
+
+[bindings.kotlin]
+package_name = "io.github.r1b2ns.stackcore"
+cdylib_name = "stack_core"
+# `val` properties: records are values, changed with `copy()`.
+generate_immutable_records = true
+# `android` stays off: the generic source also runs on Android and lets the AAR
+# and the desktop jar share one file.

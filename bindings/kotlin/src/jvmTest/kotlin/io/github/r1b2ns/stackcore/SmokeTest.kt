@@ -1,0 +1,234 @@
+package io.github.r1b2ns.stackcore
+
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+
+/**
+ * Cross-FFI smoke of the generated Kotlin on the host JVM, the counterpart of
+ * bindings/swift/smoke/main.swift. Everything is offline: the core rejects each
+ * call before it sends anything. All data is fictional.
+ */
+class SmokeTest {
+
+    private val fixtures = File("../../crates/stack_core/tests/fixtures")
+
+    private class MapCredentialStore(private val secrets: Map<String, String>) : CredentialStore {
+        val asked = CopyOnWriteArrayList<Pair<String, String>>()
+
+        override fun secret(accountId: String, key: String): String? {
+            asked += accountId to key
+            return secrets[key]
+        }
+
+        override fun setSecret(accountId: String, key: String, value: String) = Unit
+
+        override fun delete(accountId: String) = Unit
+    }
+
+    private fun connectGooglePlay(): Provider {
+        val store = MapCredentialStore(
+            mapOf(
+                "clientEmail" to "play-bot@my-project.iam.gserviceaccount.com",
+                "privateKeyId" to "0123456789abcdef0123456789abcdef01234567",
+                "privateKey" to fixtures.resolve("test_rsa_private_pkcs8.pem").readText(),
+            ),
+        )
+        return connect(ServiceKind.GOOGLE_PLAY, "play-bot", store, debugLogger = null)
+    }
+
+    private fun hexFixture(name: String): ByteArray =
+        fixtures.resolve("scexport/$name").readText().trim().chunked(2)
+            .map { it.toInt(16).toByte() }.toByteArray()
+
+    // Sync calls
+
+    @Test
+    fun `sync functions return lists, records and enums`() {
+        assertEquals(listOf(ServiceKind.APP_STORE_CONNECT, ServiceKind.GOOGLE_PLAY), availableServices())
+        assertEquals(
+            listOf("issuerId", "keyId", "privateKeyP8"),
+            credentialSchema(ServiceKind.APP_STORE_CONNECT).map { it.key },
+        )
+    }
+
+    @Test
+    fun `an enum with data is a sealed class`() {
+        val unknown = webhookEventTypeFromRaw("SOMETHING_NEW")
+        assertEquals("SOMETHING_NEW", assertNotNull(unknown as? WebhookEventType.Unknown).raw)
+        assertEquals("SOMETHING_NEW", webhookEventTypeRaw(unknown))
+    }
+
+    // Callbacks and errors
+
+    @Test
+    fun `connect asks the Kotlin CredentialStore and throws a typed error`() {
+        val store = MapCredentialStore(emptyMap())
+        val error = assertFailsWith<StackException.InvalidCredentials> {
+            connect(ServiceKind.APP_STORE_CONNECT, "acct-1", store, debugLogger = null)
+        }
+        assertEquals("acct-1" to "issuerId", store.asked.first())
+        assertTrue(error.detail.isNotBlank())
+        assertEquals("detail=${error.detail}", error.message)
+    }
+
+    @Test
+    fun `a CoreLogger receives the core's log lines`() {
+        val lines = CopyOnWriteArrayList<Triple<LogLevel, String, String>>()
+        setCoreLogger(
+            object : CoreLogger {
+                override fun log(level: LogLevel, target: String, message: String) {
+                    lines += Triple(level, target, message)
+                }
+            },
+            LogLevel.DEBUG,
+        )
+        try {
+            connectGooglePlay().use { play ->
+                play.appDetails()!!.use { details ->
+                    runBlocking { runCatching { details.fetchAppDetails("not a package") } }
+                }
+            }
+        } finally {
+            setCoreLogger(null, LogLevel.ERROR)
+        }
+        assertTrue(lines.isNotEmpty(), "no log line crossed the FFI")
+    }
+
+    /** The core awaits a Kotlin `suspend` callback, which fails before any request. */
+    @Test
+    fun `a suspend AccessTokenProvider is awaited and its error comes back`() = runBlocking {
+        val asked = CopyOnWriteArrayList<String>()
+        val tokens = object : AccessTokenProvider {
+            override suspend fun accessToken(accountId: String): String {
+                delay(10)
+                asked += accountId
+                throw StackException.Network("offline")
+            }
+        }
+        connectWithAccessToken(ServiceKind.GOOGLE_PLAY, "acct-2", tokens, debugLogger = null).use { play ->
+            val error = assertFailsWith<StackException.Network> { play.validate() }
+            assertEquals("offline", error.detail)
+        }
+        assertEquals("acct-2", asked.first())
+    }
+
+    @Test
+    fun `an exception that is not a StackException becomes Auth`() = runBlocking {
+        val tokens = object : AccessTokenProvider {
+            override suspend fun accessToken(accountId: String): String = error("host bug")
+        }
+        connectWithAccessToken(ServiceKind.GOOGLE_PLAY, "acct-3", tokens, debugLogger = null).use { play ->
+            assertFailsWith<StackException.Auth> { play.validate() }
+        }
+        Unit
+    }
+
+    // Async calls and handles
+
+    @Test
+    fun `async calls return values, unsigned numbers and typed errors`() = runBlocking {
+        connectGooglePlay().use { play ->
+            assertTrue(Capability.REVIEWS in play.capabilities())
+            assertNull(play.builds(), "Google Play has no App Store Connect builds")
+
+            val error = play.appDetails()!!.use { details ->
+                assertFailsWith<StackException.Http> { details.fetchAppDetails("not a package") }
+            }
+            assertEquals(404, error.status.toInt())
+
+            play.appIcons()!!.use { icons -> assertNull(icons.fetchIconUrl("not a package")) }
+
+            play.reviews()!!.use { reviews ->
+                assertFailsWith<StackException.Unsupported> {
+                    reviews.fetchCustomerReviewsPage("com.example.app", "rating", emptyList(), 10u, null)
+                }
+            }
+        }
+        Unit
+    }
+
+    @Test
+    fun `one handle serves concurrent calls`() = runBlocking {
+        connectGooglePlay().use { play ->
+            play.appIcons()!!.use { icons ->
+                val urls = List(50) { async { icons.fetchIconUrl("not a package") } }.awaitAll()
+                assertEquals(List<String?>(50) { null }, urls)
+            }
+        }
+    }
+
+    @Test
+    fun `a closed handle refuses calls and its parent keeps working`() {
+        connectGooglePlay().use { play ->
+            val reviews = play.reviews()!!
+            reviews.close()
+            reviews.close()
+            assertFailsWith<IllegalStateException> {
+                runBlocking { reviews.fetchCustomerReviews("com.example.app") }
+            }
+            assertNotNull(play.reviews()).close()
+        }
+    }
+
+    // Encrypted files
+
+    @Test
+    fun `opens a scexport file written by the iOS app`() {
+        val file = hexFixture("ios_scexport_v3.hex")
+        val account = decryptScexport(file, "senha-fictícia-ção-日本")
+
+        assertEquals("Equipe Fictícia", account.name)
+        assertEquals("apple", account.providerType)
+        assertEquals("2027-12-31T23:59:59Z", account.expirationDate)
+        assertEquals(listOf("view", "edit"), account.rules?.get("apps"))
+        assertEquals("FAKEKEY001", account.credentials["privateKeyID"])
+
+        assertFailsWith<ExportFileException.InvalidPassword> { decryptScexport(file, "wrong") }
+    }
+
+    @Test
+    fun `writes a scexport file that opens again`() {
+        val account = ScexportFile(
+            id = null,
+            name = "Estúdio de Exemplo",
+            providerType = "googlePlay",
+            createdAt = "2026-01-02T03:04:05Z",
+            role = null,
+            expirationDate = null,
+            rules = null,
+            appsBundles = listOf("com.example.alpha"),
+            googlePlayDeveloperId = "1234567890",
+            credentials = mapOf("serviceAccountJSON" to "{}"),
+        )
+        assertEquals(account, decryptScexport(encryptScexport(account, "pässwörd"), "pässwörd"))
+
+        val error = assertFailsWith<ExportFileException.InvalidField> {
+            encryptScexport(account.copy(name = ""), "pw")
+        }
+        assertEquals("name", error.field)
+    }
+
+    @Test
+    fun `opens and seals the raw container of a backup`() {
+        val json = """{"kind":"stackconnect.backup"}""".encodeToByteArray()
+
+        assertContentEquals(json, openExportContainer(hexFixture("ios_scbackup_v3_empty_password.hex"), ""))
+        assertContentEquals(json, openExportContainer(sealExportContainer(json, ""), ""))
+        assertFailsWith<ExportFileException.InvalidFormat> { openExportContainer(json, "") }
+
+        val newer = sealExportContainer(json, "").also { it[4] = 200.toByte() }
+        val error = assertFailsWith<ExportFileException.UnsupportedVersion> { openExportContainer(newer, "") }
+        assertEquals(200u.toUByte(), error.version)
+    }
+}
