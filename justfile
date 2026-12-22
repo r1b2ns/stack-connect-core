@@ -21,6 +21,14 @@ build-android:
 build-desktop *ARGS:
     ./build/build-desktop.sh {{ARGS}}
 
+# Build the Kotlin bindings (Android AAR + JVM jar) and publish them to build/maven.
+publish-kotlin:
+    ./build/publish-kotlin.sh
+
+# Load the library on this machine's JVM and drive it through the Kotlin bindings.
+kotlin-smoke:
+    ./build/kotlin-smoke.sh
+
 # Regenerate the Dart (flutter_rust_bridge) binding into bindings/dart/stack_core_rust.
 gen-dart:
     ./build/gen-dart.sh
@@ -39,7 +47,8 @@ test-session-mode:
       --skip analytics --skip update_bundle_id --skip delete_bundle_id \
       --skip validate_errors_on_401 --skip debug_logger_traces_get_request_and_response
 
-# Remove build artifacts: cargo target/ plus generated Swift bindings and the xcframework.
+# Remove build artifacts: cargo target/ plus the generated Swift and Kotlin bindings and natives.
 clean:
     cargo clean
-    rm -rf build/generated bindings/swift/StackCoreRust.xcframework
+    rm -rf build/generated build/maven bindings/swift/StackCoreRust.xcframework
+    rm -rf bindings/kotlin/build bindings/kotlin/src/generated bindings/kotlin/src/androidMain/jniLibs bindings/kotlin/src/jvmMain/resources

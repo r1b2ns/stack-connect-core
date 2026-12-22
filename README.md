@@ -1,6 +1,6 @@
 # stack-connect-core
 
-Shared Rust core of [StackConnect](https://github.com/r1b2ns/stack-connect), the open-source iPhone and iPad app for App Store Connect and Firebase. It holds the networking, authentication, providers and account-export crypto, behind one plugin-based contract, and is exposed to Swift with UniFFI and to Dart with flutter_rust_bridge.
+Shared Rust core of [StackConnect](https://github.com/r1b2ns/stack-connect), the open-source iPhone and iPad app for App Store Connect and Firebase. It holds the networking, authentication, providers and account-export crypto, behind one plugin-based contract, and is exposed to Swift and Kotlin with UniFFI and to Dart with flutter_rust_bridge.
 
 [![CI](https://github.com/r1b2ns/stack-connect-core/actions/workflows/ci.yml/badge.svg)](https://github.com/r1b2ns/stack-connect-core/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/r1b2ns/stack-connect-core)](https://github.com/r1b2ns/stack-connect-core/releases/latest)
@@ -10,6 +10,7 @@ Shared Rust core of [StackConnect](https://github.com/r1b2ns/stack-connect), the
 Consumed by:
 
 - **iOS**, natively through **UniFFI**: from 1.1.0 on, each [release](https://github.com/r1b2ns/stack-connect-core/releases) ships a prebuilt `StackCoreFFI.xcframework.zip` that the app downloads as a SwiftPM binary target, so building the app needs no Rust toolchain.
+- **Kotlin Multiplatform** (Android and desktop JVM), through **UniFFI** too: see [Kotlin](#kotlin).
 - **Flutter** (Android and desktop, in [stack-connect-flutter](https://github.com/r1b2ns/stack-connect-flutter)) through **flutter_rust_bridge**, behind the `frb` cargo feature.
 
 See [RUST_CORE_PLAN.md](RUST_CORE_PLAN.md) for the design and roadmap, and [Contributing](#contributing) to get started.
@@ -272,6 +273,74 @@ Failures are `ExportFileError`. Each call derives a key (about 600,000 PBKDF2 ro
 off the main thread. The Flutter binding keeps its own `decrypt_scexport` / `encrypt_scexport`,
 which carry fewer fields and use the schema keys.
 
+## Kotlin
+
+One generated Kotlin source, two natives packages, published as a Kotlin Multiplatform
+library with an Android and a JVM target:
+
+| Coordinates | Contents | JNA it brings |
+| --- | --- | --- |
+| `io.github.r1b2ns.stackconnect:stack-core:1.6.0` | the entry point: Gradle picks one of the two below per target | |
+| `…:stack-core-android:1.6.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
+| `…:stack-core-jvm:1.6.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
+
+`just publish-kotlin` builds everything and publishes it to **`build/maven`** (gitignored).
+The version is `stackCoreVersion` in `bindings/kotlin/gradle.properties`; publishing the same
+version again replaces it, and Gradle does not cache a `file:` repository, so the app sees the
+new build at once.
+
+In the consuming KMP module, declare it **once, in `commonMain`**. The API is visible from
+common code, and JNA comes along for each target:
+
+```kotlin
+// settings.gradle.kts
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+        maven("../stack-connect-core/build/maven")
+    }
+}
+
+// build.gradle.kts of the module (Android + JVM targets only)
+kotlin {
+    sourceSets {
+        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.6.0") }
+    }
+}
+
+// build.gradle.kts of the Android application. JNA's AAR also has x86 and MIPS natives, for
+// which the core has none: without this the app installs there and crashes.
+android { defaultConfig { ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") } } }
+```
+
+How the API reads in Kotlin (package `io.github.r1b2ns.stackcore`):
+
+- Functions and methods are `camelCase`; `async` ones are `suspend` functions and run on the
+  core's own threads. Enums are `UPPER_SNAKE_CASE` entries (`ServiceKind.GOOGLE_PLAY`); an enum
+  with data is a sealed class (`WebhookEventType.Unknown(raw)`).
+- `StackError` is **`StackException`** and `ExportFileError` is `ExportFileException`, both
+  sealed. The error's `message` field is **`detail`** in Kotlin, because `Throwable.message`
+  already exists; `message` is a debug rendering (`status=404, detail=…`).
+- `u16`, `u32` and `u64` are `UShort`, `UInt` and `ULong` (`error.status.toInt()`, `limit = 50u`).
+- Records are `data class`es with `val`s. They print every field, secrets included: do not log
+  the ones that hold credentials. A `ByteArray` field compares by reference.
+- Objects (`Provider`, `Reviews`, …) hold a native handle and are `AutoCloseable`: close them
+  or use `use { }`. Closing twice is safe; a call after `close()` throws
+  `IllegalStateException`. A handle that is never closed is freed when it is garbage collected.
+- Foreign traits are interfaces the app implements (`CredentialStore`, `BlobStore`,
+  `SessionStore`, `AccessTokenProvider`, `CoreLogger`, …). They are called on the core's
+  threads. An `AccessTokenProvider` throws `StackException`; any other exception becomes
+  `StackException.Auth`.
+- Synchronous functions block: call `connect` for Google Play and everything in
+  [Encrypted files](#encrypted-files) from a background dispatcher.
+
+Natives and smoke test: `just kotlin-smoke` loads the library on this machine's JVM.
+`build/build-jvm-uniffi.sh <macos|linux|windows>` adds one desktop native; each platform
+builds on itself, so a jar for all of them gathers the folders of
+`bindings/kotlin/src/jvmMain/resources` from three machines before publishing. Building needs
+JDK 17+, the Android SDK with `ndk;28.2.13676358`, and `cargo-ndk`.
+
 ## Layout
 
 ```
@@ -318,6 +387,8 @@ bindings/
   swift/                              # SwiftPM package consumable by the iOS app (binaryTarget)
     StackCoreRust.xcframework         # generated: iOS device + simulator
     Sources/ · Tests/ · smoke/        # generated bindings · XCTest (sim) · host smoke
+  kotlin/                             # Kotlin Multiplatform library (Android AAR + JVM jar)
+    src/generated/ · src/*/           # generated wrapper and natives (gitignored) · src/jvmTest: host smoke
   dart/stack_core_rust/               # Dart package consumable by the Flutter apps (path dep)
     lib/stack_core_rust.dart          # barrel re-exporting the generated FRB surface
     flutter_rust_bridge.yaml          # FRB codegen config
@@ -325,14 +396,19 @@ bindings/
 build/
   build-xcframework.sh               # generates StackCoreRust.xcframework + Swift bindings
   gen-swift.sh                       # generates the Swift bindings (UniFFI library mode)
+  gen-kotlin.sh                      # generates the Kotlin bindings (UniFFI library mode)
+  build-android-uniffi.sh            # builds libstack_core.so (UniFFI) for the Android AAR
+  build-jvm-uniffi.sh                # builds the desktop library (UniFFI) for the JVM jar
+  publish-kotlin.sh                  # all of the above, published to build/maven
+  kotlin-smoke.sh                    # builds + runs the Kotlin cross-FFI smoke on the host JVM
   gen-dart.sh                        # generates the Dart FRB bindings into bindings/dart
   build-android.sh                   # builds libstack_core.so (FRB) into the Flutter jniLibs
   build-desktop.sh                   # builds the FRB desktop library (windows | linux | macos) into target/<triple>/release
   swift-smoke.sh                     # builds + runs the cross-FFI smoke on the host
 ```
 
-Both generated binding artifacts (the Swift wrapper/xcframework and the Dart
-`lib/src/rust/`) are **gitignored** — regenerated locally from the core crate.
+All generated binding artifacts (the Swift wrapper/xcframework, the Kotlin wrapper and its
+natives, and the Dart `lib/src/rust/`) are **gitignored** — regenerated locally from the core crate.
 
 ## Development
 
@@ -343,6 +419,8 @@ just                       # list recipes
 just test                  # cargo test -p stack_core (843 lib + 16 facade tests)
 just test-session-mode     # App Store Connect client tests on an Apple ID web session
 just build-xcframework     # Swift bindings + xcframework (macOS)
+just publish-kotlin        # Kotlin bindings (AAR + JVM jar) into build/maven
+just kotlin-smoke          # Kotlin cross-FFI smoke on the host JVM
 just gen-dart              # Dart FRB bindings into bindings/dart (regenerates frb_generated.rs)
 just build-android         # libstack_core.so (FRB) into the Flutter jniLibs
 just build-desktop macos   # FRB desktop library (default: windows) into target/<triple>/release
