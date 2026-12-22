@@ -164,6 +164,7 @@ Firebase and Pub/Sub handles:
 | `google_analytics` | `google_analytics.fetch_dashboard`, `google_analytics.fetch_summary`, `google_analytics.fetch_active_users` |
 | `cloud_messaging` | `cloud_messaging.send`, `cloud_messaging.fetch_delivery_data` |
 | `app_distribution` | `app_distribution.fetch_releases` |
+| `pubsub` | `pubsub.create_topic`, `pubsub.grant_play_publisher`, `pubsub.upsert_push_subscription`, `pubsub.delete_subscription` |
 
 Capability handles:
 

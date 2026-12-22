@@ -13,7 +13,8 @@ use crate::ports::{
 };
 use crate::providers::firebase::provider::FirebaseProvider;
 use crate::providers::google::client::GoogleClient;
-use crate::providers::google::service::FIREBASE_SCOPES;
+use crate::providers::google::service::{FIREBASE_SCOPES, PUBSUB_SCOPES};
+use crate::providers::pubsub::GooglePubSub;
 use crate::service::kind::{CredentialField, ServiceKind};
 use crate::service::provider::Provider;
 use crate::service::registry;
@@ -231,6 +232,36 @@ pub fn connect_firebase_with_access_token(
     Ok(FirebaseProvider::new(
         client,
         google_audit(audit_sink, &account_id, NetworkAuditProvider::Firebase),
+    ))
+}
+
+/// Builds the Pub/Sub client that sets up Google Play revenue alerts, from
+/// the Google Play service account `store` holds for `account_id` (the same
+/// keys as [`connect_firebase`]). Service accounts only: a Google sign-in is
+/// never asked for the Pub/Sub scope.
+///
+/// Synchronous and offline. `debug_logger` and `audit_sink` are as in
+/// [`connect_firebase`]; the push endpoint is masked in both. Entries carry
+/// the provider `Other`.
+///
+/// # Errors
+/// As [`connect_firebase`].
+#[uniffi::export(default(audit_sink = None))]
+pub fn connect_google_pubsub(
+    account_id: String,
+    store: Arc<dyn CredentialStore>,
+    debug_logger: Option<Arc<dyn DebugLogger>>,
+    audit_sink: Option<Arc<dyn NetworkAuditSink>>,
+) -> Result<Arc<GooglePubSub>, StackError> {
+    let client = GoogleClient::with_service_account(
+        &account_id,
+        store.as_ref(),
+        PUBSUB_SCOPES,
+        debug_logger,
+    )?;
+    Ok(GooglePubSub::new(
+        client,
+        google_audit(audit_sink, &account_id, NetworkAuditProvider::Other),
     ))
 }
 

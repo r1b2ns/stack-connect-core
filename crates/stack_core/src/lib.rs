@@ -105,8 +105,8 @@ pub use export_file::{
 };
 pub use facade::{
     available_services, connect, connect_firebase, connect_firebase_with_access_token,
-    connect_with_access_token, connect_with_apple_session, credential_schema, make_sync_service,
-    set_core_logger,
+    connect_google_pubsub, connect_with_access_token, connect_with_apple_session,
+    credential_schema, make_sync_service, set_core_logger,
 };
 pub use logging::LogLevel;
 pub use ports::{
@@ -163,6 +163,7 @@ pub use providers::firebase::remote_config::version::{
 };
 pub use providers::firebase::remote_config::{RemoteConfigTemplates, RemoteConfigVersionPage};
 pub use providers::google::error::{GoogleApiError, GoogleRefusal, GoogleRefusalReason};
+pub use providers::pubsub::GooglePubSub;
 pub use service::capabilities::analytics::Analytics;
 pub use service::capabilities::app_details::AppDetails;
 pub use service::capabilities::app_icons::AppIcons;

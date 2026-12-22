@@ -177,7 +177,11 @@ const REASONS_QUOTA: [&str; 4] = [
 ];
 const STATUS_RESOURCE_EXHAUSTED: &str = "RESOURCE_EXHAUSTED";
 const STATUS_FAILED_PRECONDITION: &str = "FAILED_PRECONDITION";
-const ORGANIZATION_POLICY_WORDING: &str = "organization policy";
+/// Lowercase. The second is the "Domain restricted sharing" constraint.
+const ORGANIZATION_POLICY_WORDING: [&str; 2] = [
+    "organization policy",
+    "constraints/iam.allowedpolicymemberdomains",
+];
 
 /// The parts of an AIP-193 error body the classification reads.
 #[derive(Default)]
@@ -271,7 +275,7 @@ pub(super) fn refusal(
 
 fn classify(status: u16, body: &ErrorBody, service: GoogleService) -> GoogleRefusalReason {
     use GoogleRefusalReason as Reason;
-    let organization_policy = body.says(&[ORGANIZATION_POLICY_WORDING]);
+    let organization_policy = body.says(&ORGANIZATION_POLICY_WORDING);
     match status {
         401 => Reason::Unauthorized,
         403 if body.has_reason(&[REASON_SCOPE]) => Reason::ScopeInsufficient,
