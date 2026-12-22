@@ -11,6 +11,9 @@ use crate::ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, DebugLogger, NetworkAuditSink,
     SessionStore,
 };
+use crate::providers::firebase::provider::FirebaseProvider;
+use crate::providers::google::client::GoogleClient;
+use crate::providers::google::service::FIREBASE_SCOPES;
 use crate::service::kind::{CredentialField, ServiceKind};
 use crate::service::provider::Provider;
 use crate::service::registry;
@@ -167,6 +170,78 @@ pub fn connect_with_apple_session(
         NetworkAuditProvider::AppleWebSession,
     );
     Ok(Provider::audited(inner, &account_id, audit))
+}
+
+/// Builds a connected [`FirebaseProvider`] from the service account `store`
+/// holds for `account_id`: the fields of its JSON key file under the keys
+/// `clientEmail`, `privateKey` and, when known, `privateKeyId` and `tokenUri`
+/// (Google's token endpoint when absent).
+///
+/// Synchronous and offline: the key is parsed and test-signed here, so an
+/// unusable one is refused at connect.
+///
+/// `debug_logger` traces every request, the token exchange included, as a
+/// runnable cURL, and `audit_sink` receives every exchange, as in
+/// [`connect`]. Unlike there, credentials are masked in both.
+///
+/// # Errors
+/// [`StackError::InvalidCredentials`] when a required field is missing, the
+/// private key is not a usable RSA key or the token URI is not `https`.
+#[uniffi::export(default(audit_sink = None))]
+pub fn connect_firebase(
+    account_id: String,
+    store: Arc<dyn CredentialStore>,
+    debug_logger: Option<Arc<dyn DebugLogger>>,
+    audit_sink: Option<Arc<dyn NetworkAuditSink>>,
+) -> Result<Arc<FirebaseProvider>, StackError> {
+    let client = GoogleClient::with_service_account(
+        &account_id,
+        store.as_ref(),
+        FIREBASE_SCOPES,
+        debug_logger,
+    )?;
+    Ok(FirebaseProvider::new(
+        client,
+        google_audit(audit_sink, &account_id, NetworkAuditProvider::Firebase),
+    ))
+}
+
+/// Builds a connected [`FirebaseProvider`] for an account added with the
+/// user's own Google sign-in, authorized with the access token
+/// `token_provider` returns for `account_id`.
+///
+/// The core asks for the token before every request and never keeps it. When
+/// the sign-in did not grant the scope a call needs, the call fails with
+/// `Refused` / `ScopeInsufficient` and names the scope in `required_scope`;
+/// an ended sign-in is `Core` / `Auth` (from `token_provider`) or `Refused` /
+/// `Unauthorized` (from Google, without a retry).
+///
+/// `debug_logger` and `audit_sink` are as in [`connect_firebase`].
+///
+/// # Errors
+/// [`StackError::InvalidCredentials`] for a blank `account_id`.
+#[uniffi::export(default(audit_sink = None))]
+pub fn connect_firebase_with_access_token(
+    account_id: String,
+    token_provider: Arc<dyn AccessTokenProvider>,
+    debug_logger: Option<Arc<dyn DebugLogger>>,
+    audit_sink: Option<Arc<dyn NetworkAuditSink>>,
+) -> Result<Arc<FirebaseProvider>, StackError> {
+    let client = GoogleClient::with_access_token(&account_id, token_provider, debug_logger)?;
+    Ok(FirebaseProvider::new(
+        client,
+        google_audit(audit_sink, &account_id, NetworkAuditProvider::Firebase),
+    ))
+}
+
+/// The audit target of a Firebase or Pub/Sub account, whose entries never
+/// carry a credential.
+fn google_audit(
+    sink: Option<Arc<dyn NetworkAuditSink>>,
+    account_id: &str,
+    provider: NetworkAuditProvider,
+) -> Option<AuditTarget> {
+    AuditTarget::new(sink, Some(account_id), provider).map(AuditTarget::redacting_credentials)
 }
 
 /// Builds a [`SyncService`] that syncs `provider` into the host `store` for

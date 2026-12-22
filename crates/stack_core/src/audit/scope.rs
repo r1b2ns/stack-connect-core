@@ -20,6 +20,9 @@ pub(crate) struct AuditTarget {
     pub(super) sink: Arc<dyn NetworkAuditSink>,
     pub(super) account_id: Option<String>,
     pub(super) provider: NetworkAuditProvider,
+    /// Whether credentials are masked before the sink sees an entry (see
+    /// [`Self::redacting_credentials`]).
+    pub(super) redacts: bool,
 }
 
 impl AuditTarget {
@@ -34,7 +37,19 @@ impl AuditTarget {
             sink: sink?,
             account_id: account_id.map(str::to_string),
             provider,
+            redacts: false,
         })
+    }
+
+    /// Masks credentials in the entries (the `Authorization` header, the
+    /// OAuth exchange, push endpoints and signed URLs in bodies) before they
+    /// reach the sink. The Firebase and Pub/Sub providers use it; the
+    /// providers that came before keep their documented raw entries.
+    pub(crate) fn redacting_credentials(self) -> Self {
+        Self {
+            redacts: true,
+            ..self
+        }
     }
 }
 

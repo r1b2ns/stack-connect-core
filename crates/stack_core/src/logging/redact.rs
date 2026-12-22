@@ -14,7 +14,9 @@
 //!   header (to the end of the line or the closing quote), the values of the
 //!   session cookies (`myacinfo`, `DES…`, `itctx`, `dqsid`, `acn01`, `aasp`)
 //!   and of the `scnt`, `X-Apple-Id-Session-Id`, `X-Apple-HC`,
-//!   `X-Apple-Session-Token`, `csrf` and `csrf_ts` headers.
+//!   `X-Apple-Session-Token`, `csrf` and `csrf_ts` headers;
+//! - the `token` query parameter of any URL (a Pub/Sub push endpoint
+//!   authenticates with one, and Google echoes the endpoint in errors).
 //!
 //! Call sites must still never format a secret in the first place; this only
 //! catches what a remote error message might echo back.
@@ -71,8 +73,66 @@ pub(crate) fn scrub(text: &str) -> String {
     let text = redact_cookie_headers(&text);
     let text = redact_trust_cookies(&text);
     let text = redact_secret_values(&text);
+    let text = redact_query_tokens(&text);
     let text = redact_tokens(&text);
     mask_emails(&text)
+}
+
+/// What is secret in the bodies the Firebase and Pub/Sub clients exchange
+/// (lowercase JSON or form keys): OAuth material, the push endpoint (its query
+/// authenticates the push) and App Distribution's signed download URL.
+const GOOGLE_SECRET_KEYS: [&str; 7] = [
+    "access_token",
+    "id_token",
+    "refresh_token",
+    "assertion",
+    "private_key",
+    "pushendpoint",
+    "binarydownloaduri",
+];
+
+/// Masks the secrets of a Google request or response body and nothing else,
+/// so the rest stays readable JSON: only string (or form) values of
+/// [`GOOGLE_SECRET_KEYS`], since a Remote Config parameter may well be *named*
+/// `access_token` and hold an object, and `token` query parameters.
+pub(crate) fn redact_google_body(text: &str) -> String {
+    let text = redact_values(text, &GOOGLE_SECRET_KEYS, |bytes, start| {
+        start > 0 && matches!(bytes[start - 1], b'"' | b'\'' | b'=')
+    });
+    redact_query_tokens(&text)
+}
+
+/// The value of a `?token=` / `&token=` query parameter → `[redacted]`.
+/// `pageToken` and other names are left alone.
+fn redact_query_tokens(text: &str) -> String {
+    const NAME: &str = "token=";
+    let lower = text.to_ascii_lowercase();
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (found, _) in lower.match_indices(NAME) {
+        let starts_parameter = found
+            .checked_sub(1)
+            .is_some_and(|before| matches!(bytes[before], b'?' | b'&'));
+        if !starts_parameter {
+            continue;
+        }
+        let start = found + NAME.len();
+        let end = bytes[start..]
+            .iter()
+            .position(|b| {
+                b.is_ascii_whitespace()
+                    || matches!(b, b'&' | b'#' | b'"' | b'\'' | b')' | b'>' | b',' | b'\\')
+            })
+            .map_or(bytes.len(), |len| start + len);
+        if end > start {
+            out.push_str(&text[copied..start]);
+            out.push_str(REDACTED);
+            copied = end;
+        }
+    }
+    out.push_str(&text[copied..]);
+    out
 }
 
 /// Only the Apple ID web session rules (cookie headers, the trust cookie,
@@ -309,12 +369,18 @@ fn redact_trust_cookies(text: &str) -> String {
 
 /// The value after each [`SECRET_KEYS`] key → `[redacted]`.
 fn redact_secret_values(text: &str) -> String {
+    redact_values(text, &SECRET_KEYS, |_, _| true)
+}
+
+/// The value after each of the lowercase `keys` → `[redacted]`, when
+/// `is_secret(text bytes, value start)` agrees.
+fn redact_values(text: &str, keys: &[&str], is_secret: impl Fn(&[u8], usize) -> bool) -> String {
     let lower = text.to_ascii_lowercase();
     let bytes = text.as_bytes();
     // (start, end) byte ranges of secret values, possibly overlapping.
     let mut ranges: Vec<(usize, usize)> = Vec::new();
 
-    for key in SECRET_KEYS {
+    for key in keys {
         let mut search = 0;
         while let Some(found) = lower[search..].find(key) {
             let key_start = search + found;
@@ -329,7 +395,9 @@ fn redact_secret_values(text: &str) -> String {
                 continue;
             }
             if let Some(range) = value_after_key(bytes, key_end) {
-                ranges.push(range);
+                if is_secret(bytes, range.0) {
+                    ranges.push(range);
+                }
             }
         }
     }
@@ -483,6 +551,47 @@ mod tests {
     use super::*;
 
     const JWT: &str = "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJ4In0.c2lnbmF0dXJl";
+
+    #[test]
+    fn google_bodies_lose_their_secrets_and_nothing_else() {
+        for (body, expected) in [
+            (
+                r#"{"access_token":"ya29.x","expires_in":3599}"#,
+                r#"{"access_token":"[redacted]","expires_in":3599}"#,
+            ),
+            (
+                "grant_type=jwt&assertion=eyJhbGciOi.a.b",
+                "grant_type=jwt&assertion=[redacted]",
+            ),
+            (
+                r#"{"pushConfig":{"pushEndpoint":"https://push.example.com/h?token=s3"},"ackDeadlineSeconds":30}"#,
+                r#"{"pushConfig":{"pushEndpoint":"[redacted]"},"ackDeadlineSeconds":30}"#,
+            ),
+            (
+                "Invalid endpoint (endpoint=https://push.example.com/h?a=1&token=s3).",
+                "Invalid endpoint (endpoint=https://push.example.com/h?a=1&token=[redacted]).",
+            ),
+            // A parameter that is merely named like a secret keeps its shape.
+            (
+                r#"{"parameters":{"access_token":{"defaultValue":{"value":"on"}}}}"#,
+                r#"{"parameters":{"access_token":{"defaultValue":{"value":"on"}}}}"#,
+            ),
+            (
+                "GET /x?pageToken=abc&mytoken=1",
+                "GET /x?pageToken=abc&mytoken=1",
+            ),
+        ] {
+            assert_eq!(redact_google_body(body), expected);
+        }
+    }
+
+    #[test]
+    fn scrub_masks_the_token_of_a_url() {
+        assert_eq!(
+            scrub("refused https://push.example.com/h?token=s3cr3t#x é"),
+            "refused https://push.example.com/h?token=[redacted]#x é"
+        );
+    }
 
     #[test]
     fn mask_email_keeps_first_char_and_domain() {

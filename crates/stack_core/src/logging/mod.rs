@@ -76,6 +76,11 @@ pub(crate) mod target {
     pub(crate) const APPSTORE: &str = "appstore";
     /// Google Play: developer-account users and grants.
     pub(crate) const PLAY_USERS: &str = "googleplay.users";
+    /// Firebase: every service of the provider (projects, apps, Remote
+    /// Config, Analytics, messaging, App Distribution).
+    pub(crate) const FIREBASE: &str = "firebase";
+    /// Google Cloud Pub/Sub: topics and subscriptions.
+    pub(crate) const PUBSUB: &str = "pubsub";
 }
 
 /// The installed host sink. Read on every emitted line; written only by

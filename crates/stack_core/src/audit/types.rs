@@ -28,9 +28,10 @@ pub enum NetworkAuditProvider {
     GooglePlay,
     /// Google's OAuth 2.0 token endpoint (a service account's token exchange).
     GoogleOauth,
-    /// Firebase (reserved: the core makes no Firebase calls today).
+    /// The Firebase APIs (Management, Remote Config, Analytics Data, Cloud
+    /// Messaging, App Distribution). Credentials are masked in its entries.
     Firebase,
-    /// Anything else.
+    /// Anything else (Google Cloud Pub/Sub, also with credentials masked).
     Other,
 }
 

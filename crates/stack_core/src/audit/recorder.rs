@@ -6,7 +6,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{HeaderMap, CONTENT_ENCODING, CONTENT_TYPE};
+use reqwest::header::{HeaderMap, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE};
 
 use super::credential::credential_of;
 use super::scope::{self, AuditTarget};
@@ -14,6 +14,7 @@ use super::types::{
     NetworkAuditBodyState, NetworkAuditCredentialKind, NetworkAuditEntry, NetworkAuditHeader,
     NetworkAuditProvider,
 };
+use crate::logging::redact::{redact_bearer, redact_google_body};
 use crate::logging::{self, target};
 
 /// At most this many bytes of a body go into an entry; the rest is cut
@@ -307,7 +308,7 @@ fn emit(
         Some(meta) => (Some(meta.status), Some(meta.http_version), meta.headers),
         None => (None, None, Vec::new()),
     };
-    let entry = NetworkAuditEntry {
+    let mut entry = NetworkAuditEntry {
         id: uuid::Uuid::new_v4().to_string(),
         started_at_ms: recorder.started_at_ms,
         duration_ms,
@@ -332,12 +333,31 @@ fn emit(
         response_size_bytes,
         error,
     };
+    if recorder.target.redacts {
+        redact_credentials(&mut entry);
+    }
     let sink = recorder.target.sink;
     if catch_unwind(AssertUnwindSafe(|| sink.record(entry))).is_err() {
         // Nothing of the entry is logged: it is raw and unredacted.
         logging::warn(target::HTTP, || {
             "the network audit sink panicked; one entry was dropped".to_string()
         });
+    }
+}
+
+/// Masks the credentials of a Google exchange in place. Sizes and hints keep
+/// describing what went on the wire.
+fn redact_credentials(entry: &mut NetworkAuditEntry) {
+    for header in &mut entry.request_headers {
+        if header.name.eq_ignore_ascii_case(AUTHORIZATION.as_str()) {
+            header.value = redact_bearer(&header.value);
+        }
+    }
+    for body in [&mut entry.request_body, &mut entry.response_body]
+        .into_iter()
+        .flatten()
+    {
+        *body = redact_google_body(body);
     }
 }
 

@@ -2,8 +2,8 @@
 //!
 //! A multi-service hub: each external service is a plugin implementing a uniform
 //! contract. App Store Connect and Google Play (apps, reviews, app details, store
-//! listings, tracks, app icons) are in the core today; Firebase, AWS and GitHub
-//! may follow. The UniFFI facade exposes a stable surface — `available_services`, `credential_schema`, `connect` →
+//! listings, tracks, app icons) are plugins of that contract; Firebase has its
+//! own object ([`FirebaseProvider`]). AWS and GitHub may follow. The UniFFI facade exposes a stable surface — `available_services`, `credential_schema`, `connect` →
 //! `Provider` — that does not change as plugins are added. Consumed natively by
 //! iOS via UniFFI and by the Flutter apps via flutter_rust_bridge (`frb`
 //! feature).
@@ -104,13 +104,19 @@ pub use export_file::{
     ExportFileError, ScexportFile,
 };
 pub use facade::{
-    available_services, connect, connect_with_access_token, connect_with_apple_session,
-    credential_schema, make_sync_service, set_core_logger,
+    available_services, connect, connect_firebase, connect_firebase_with_access_token,
+    connect_with_access_token, connect_with_apple_session, credential_schema, make_sync_service,
+    set_core_logger,
 };
 pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::firebase::projects::{
+    AnalyticsPropertyInfo, FirebaseProjectInfo, FirebaseProjectState, FirebaseProjects,
+};
+pub use providers::firebase::provider::FirebaseProvider;
+pub use providers::google::error::{GoogleApiError, GoogleRefusal, GoogleRefusalReason};
 pub use service::capabilities::analytics::Analytics;
 pub use service::capabilities::app_details::AppDetails;
 pub use service::capabilities::app_icons::AppIcons;

@@ -18,7 +18,7 @@ use crate::error::StackError;
 use crate::logging::http::{
     millis, request_id, summarize_error_body, transport_failure, RequestInfo,
 };
-use crate::logging::redact::redact_bearer;
+use crate::logging::redact::{redact_bearer, redact_google_body};
 use crate::logging::{self, target, LogLevel};
 use crate::ports::DebugLogger;
 
@@ -513,6 +513,26 @@ impl BearerRedactingLogger {
 impl DebugLogger for BearerRedactingLogger {
     fn log(&self, message: String) {
         self.inner.log(redact_bearer(&message));
+    }
+}
+
+/// A [`DebugLogger`] decorator for the Firebase and Pub/Sub clients: before
+/// forwarding, it redacts every credential their traffic can carry (bearer
+/// tokens, the OAuth exchange, push endpoints, signed URLs; see
+/// [`redact_google_body`]) and changes nothing else.
+pub(crate) struct GoogleRedactingLogger {
+    inner: Arc<dyn DebugLogger>,
+}
+
+impl GoogleRedactingLogger {
+    pub(crate) fn new(inner: Arc<dyn DebugLogger>) -> Self {
+        Self { inner }
+    }
+}
+
+impl DebugLogger for GoogleRedactingLogger {
+    fn log(&self, message: String) {
+        self.inner.log(redact_google_body(&redact_bearer(&message)));
     }
 }
 

@@ -152,6 +152,13 @@ Provider, sync and sign-in:
 | `provider` | `provider.validate`, `provider.fetch_apps` |
 | `sync` | `sync.sync_apps` (its `provider.fetch_apps` has it as parent), `sync.sync_store_apps`, `sync.sync_store_releases`, `sync.sync_store_builds`, `sync.sync_store_tester_groups`, `sync.sync_store_listings`, `sync.sync_store_team`, `sync.sync_store_releases_and_tester_groups` (each has its `stores.*` call as child) |
 | `apple_id` | `apple_id.start`, `apple_id.request_sms`, `apple_id.submit_code` |
+| `firebase` | `firebase.validate` |
+
+Firebase handles:
+
+| Handle | Operations |
+| --- | --- |
+| `firebase_projects` | `firebase_projects.fetch_projects`, `firebase_projects.fetch_project`, `firebase_projects.fetch_analytics_property` |
 
 Capability handles:
 
