@@ -419,6 +419,7 @@ pub(super) struct PullRequestWire {
     pub(super) status: Option<String>,
     pub(super) is_draft: Option<bool>,
     pub(super) created_by: Option<Identity>,
+    pub(super) closed_by: Option<Identity>,
     pub(super) creation_date: Option<String>,
     pub(super) closed_date: Option<String>,
     source_ref_name: Option<String>,
@@ -465,6 +466,7 @@ struct CompletionOptionsWire {
 
 #[derive(Deserialize)]
 pub(super) struct PullRepositoryWire {
+    pub(super) name: Option<String>,
     project: Option<super::repositories::ProjectWire>,
 }
 

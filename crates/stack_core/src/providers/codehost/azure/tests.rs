@@ -4,8 +4,13 @@ use super::test_support::*;
 use super::*;
 use crate::logging::testing::capture_logs;
 use crate::providers::codehost::areas::contents::ContentsApi;
+use crate::providers::codehost::areas::deployments::DeploymentsApi;
+use crate::providers::codehost::areas::feed::FeedApi;
 use crate::providers::codehost::areas::history::HistoryApi;
+use crate::providers::codehost::areas::releases::ReleasesApi;
 use crate::providers::codehost::areas::repositories::RepositoriesApi;
+use crate::providers::codehost::kind::CodeHostCapability;
+use crate::providers::codehost::model::repository::CodeRepositorySearchSort;
 
 #[tokio::test]
 async fn the_token_goes_as_a_password_and_the_sign_in_page_is_refused() {
@@ -116,6 +121,52 @@ async fn a_repository_without_an_id_goes_by_its_name() {
     };
     let branches = host.azure().branches(&repository).await.unwrap();
     assert!(branches.is_empty());
+}
+
+#[tokio::test]
+async fn what_azure_does_not_have_says_so() {
+    let host = Host::start().await;
+    let azure = host.azure();
+    let repository = repository();
+    let unsupported = |capability| Some(CodeHostError::Unsupported { capability });
+    assert_eq!(
+        azure.releases(&repository, None).await.err(),
+        unsupported(CodeHostCapability::Releases)
+    );
+    assert_eq!(
+        azure.starred().await.err(),
+        unsupported(CodeHostCapability::Starring)
+    );
+    assert_eq!(
+        azure.set_watching(&repository, true).await.err(),
+        unsupported(CodeHostCapability::Watching)
+    );
+    assert_eq!(
+        azure
+            .search("app", CodeRepositorySearchSort::BestMatch, None)
+            .await
+            .err(),
+        unsupported(CodeHostCapability::RepositorySearch)
+    );
+    assert_eq!(
+        azure.contributors(&repository).await.err(),
+        unsupported(CodeHostCapability::Contributors)
+    );
+    assert_eq!(
+        azure.activity(&ana(), &[]).await.err(),
+        unsupported(CodeHostCapability::ActivityFeed)
+    );
+    assert_eq!(
+        azure.mark_all_read().await.err(),
+        unsupported(CodeHostCapability::InboxReadState)
+    );
+    assert_eq!(
+        DeploymentsApi::pending(&azure, &repository, "1")
+            .await
+            .err(),
+        unsupported(CodeHostCapability::DeploymentReviews)
+    );
+    assert!(host.all_requests().await.is_empty());
 }
 
 /// Never a repository, a project, the token or the host's words.

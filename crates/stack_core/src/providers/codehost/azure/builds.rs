@@ -52,6 +52,7 @@ pub(super) struct BuildWire {
     source_branch: Option<String>,
     source_version: Option<String>,
     pub(super) definition: Option<DefinitionRefWire>,
+    pub(super) repository: Option<NamedWire>,
     requested_for: Option<Identity>,
     /// `ci.message`, `pr.number`…: its values are text, mostly.
     trigger_info: Option<Map<String, Value>>,
@@ -63,6 +64,11 @@ pub(super) struct BuildWire {
 #[derive(Deserialize)]
 pub(super) struct DefinitionRefWire {
     id: Option<i64>,
+    pub(super) name: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct NamedWire {
     pub(super) name: Option<String>,
 }
 

@@ -670,6 +670,7 @@ struct BlobWire {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct PushWire {
+    pub(super) push_id: Option<i64>,
     pub(super) date: Option<String>,
     pub(super) pushed_by: Option<super::Identity>,
     pub(super) ref_updates: Option<Vec<RefUpdateWire>>,
@@ -687,6 +688,10 @@ pub(super) struct RefUpdateWire {
 impl RefUpdateWire {
     pub(super) fn branch(&self) -> Option<&str> {
         self.name.as_deref()?.strip_prefix(super::BRANCH_REF)
+    }
+
+    pub(super) fn tag(&self) -> Option<&str> {
+        self.name.as_deref()?.strip_prefix(TAG_REF)
     }
 }
 

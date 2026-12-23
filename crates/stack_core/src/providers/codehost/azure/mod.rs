@@ -19,7 +19,7 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::adapter::{commit_message, excerpt, lossy, page_url, MAX_COMMENT_CHARS};
+use super::adapter::{commit_message, excerpt, is_zero, lossy, page_url, MAX_COMMENT_CHARS};
 use super::error::{CodeHostError, Result};
 use super::http::{segment, Answer, CodeHostHttp, Refusals};
 use super::kind::CodeHostKind;
@@ -32,10 +32,13 @@ use crate::ports::DebugLogger;
 mod builds;
 mod contents;
 mod deployments;
+mod feed;
 mod history;
+mod inbox;
 mod pipelines;
 mod policies;
 mod pull_requests;
+mod releases;
 mod repositories;
 mod review_writes;
 mod threads;
@@ -265,6 +268,17 @@ fn project_name(repository: &CodeHostRepository) -> Result<&str> {
             "the path of the repository is not organization/project/repository",
         )),
     }
+}
+
+/// `northwind/Mobile` of `northwind/Mobile/app`: where what belongs to the
+/// whole project is.
+fn project_path(repository: &CodeHostRepository) -> String {
+    let mut parts = repository.full_path.split('/');
+    [parts.next(), parts.next()]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("/")
 }
 
 /// The page of the project, from the repository's
