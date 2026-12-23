@@ -121,6 +121,7 @@ pub use providers::codehost::areas::pipelines::CodeHostPipelines;
 pub use providers::codehost::areas::pull_requests::CodeHostPullRequests;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
+pub use providers::codehost::areas::settings::CodeHostRepositorySettings;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
 pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, CodeHostKind};
 pub use providers::codehost::logic::diffs::{
@@ -185,6 +186,13 @@ pub use providers::codehost::model::repository::{
     CodeDiscoveredRepository, CodeDiscoveredRepositoryPage, CodeForkDestination,
     CodeForkDestinationKind, CodeForkReadiness, CodeForkRequest, CodeHostRepository,
     CodeHostWriteAccess, CodeRepositoryExtras, CodeRepositorySearchSort, CodeRepositoryVisibility,
+};
+pub use providers::codehost::model::settings::{
+    code_settings_applying, git_hub_merge_settings_normalized, CodeBranchRules, CodeHostSettings,
+    CodeRepositorySettings, CodeSettingChange, CodeSettingFlag, CodeSettingFlagValue,
+    CodeSettingsAccess, CodeSettingsPermission, GitHubBranchProtection, GitHubMergeMessage,
+    GitHubMergeSettings, GitHubMergeTitle, GitHubPushRestrictions, GitHubSettings,
+    GitHubSquashMessage, GitHubSquashTitle,
 };
 pub use providers::codehost::model::CodeHostUser;
 pub use providers::codehost::provider::CodeHostProvider;

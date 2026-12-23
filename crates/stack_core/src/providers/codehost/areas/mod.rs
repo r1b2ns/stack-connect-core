@@ -17,6 +17,7 @@ pub(crate) mod pipelines;
 pub(crate) mod pull_requests;
 pub(crate) mod releases;
 pub(crate) mod repositories;
+pub(crate) mod settings;
 
 /// A whole adapter: every area of one host.
 pub(crate) trait CodeHostApi:
@@ -29,6 +30,7 @@ pub(crate) trait CodeHostApi:
     + issues::IssuesApi
     + releases::ReleasesApi
     + feed::FeedApi
+    + settings::SettingsApi
 {
 }
 
@@ -42,6 +44,7 @@ impl<T> CodeHostApi for T where
         + issues::IssuesApi
         + releases::ReleasesApi
         + feed::FeedApi
+        + settings::SettingsApi
 {
 }
 

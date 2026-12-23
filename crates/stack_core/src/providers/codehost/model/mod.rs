@@ -13,6 +13,7 @@ pub(crate) mod pipelines;
 pub(crate) mod pull_requests;
 pub(crate) mod releases;
 pub(crate) mod repository;
+pub(crate) mod settings;
 
 /// Who the token belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]

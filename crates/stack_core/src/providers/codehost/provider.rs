@@ -13,6 +13,7 @@ use super::areas::pipelines::CodeHostPipelines;
 use super::areas::pull_requests::CodeHostPullRequests;
 use super::areas::releases::CodeHostReleases;
 use super::areas::repositories::CodeHostRepositories;
+use super::areas::settings::CodeHostRepositorySettings;
 use super::areas::CodeHostApi;
 use super::error::CodeHostError;
 use super::github::{GitHub, DEFAULT_BASE_URL};
@@ -171,6 +172,11 @@ impl CodeHostProvider {
     /// The activity feed and the inbox.
     pub fn feed(&self) -> Arc<CodeHostFeed> {
         CodeHostFeed::new(self.api.clone(), self.audit())
+    }
+
+    /// Repository settings and branch rules.
+    pub fn settings(&self) -> Arc<CodeHostRepositorySettings> {
+        CodeHostRepositorySettings::new(self.api.clone(), self.audit())
     }
 }
 

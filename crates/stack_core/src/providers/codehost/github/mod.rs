@@ -29,6 +29,7 @@ mod pipelines;
 mod pull_requests;
 mod releases;
 mod repositories;
+mod settings;
 mod workflow_jobs;
 
 /// The REST API of github.com.
