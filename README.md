@@ -212,13 +212,28 @@ Store Connect, `auth::oauth_jwt` for Google) and shares `http_debug` for sending
 tracing requests; there is no common `Authenticator` trait. App Store Connect picks
 between the API key and the Apple ID web session through `AppStoreAuth`
 (`providers/appstore/auth.rs`); Google Play between the service account and the
-host token through `PlayAuth`. Every provider is always compiled in: the cargo
+host token through `GoogleAuth`,
+which Firebase and Pub/Sub share. Every provider is always compiled in: the cargo
 features are `frb` (Dart binding), `cli` (embedded `uniffi-bindgen`) and
 `apple-signin-probe` (the dev-only sign-in CLI).
 
-**Out of scope (for now):** Firebase stays implemented **natively in the iOS app**. When
-revisited, it is just a `providers/<x>/` module + registration (plan §4), reusing
-`auth::oauth_jwt`.
+**Firebase and Pub/Sub.** Two objects of their own, next to `Provider`: a new
+`ServiceKind`, `Capability` or `StackError` case would break the exhaustive switches of
+the iOS and Flutter apps, so none was added. The iOS app keeps its own Firebase clients.
+
+| | |
+| --- | --- |
+| Connect | `connect_firebase` (service account: `clientEmail`, `privateKey`, optional `privateKeyId` and `tokenUri`) or `connect_firebase_with_access_token` (a host token, asked before every request) → `FirebaseProvider`. `connect_google_pubsub` (service account only) → `GooglePubSub`. |
+| `projects()` | projects (every page), one project, its linked Google Analytics property |
+| `apps()` | iOS, Android and web apps (every page; one kind failing keeps the others), create, rename, remove, config file |
+| `remote_config()` | read, validate and publish a template, add or replace a condition, version history, snapshots. Fields the core does not know are kept (`extra_json`). `publish` needs the template's ETag; `*` is refused. Pure functions compare two snapshots, lay out a template and format JSON. |
+| `analytics()` | dashboard, summary and active users from the Google Analytics Data API, realtime included |
+| `messaging()` | send a message (FCM v1), Android delivery data |
+| `app_distribution()` | releases of an app |
+| `GooglePubSub` | the topic, Google Play's publisher role on it, and the push subscription of Play revenue alerts |
+| Errors | `GoogleApiError`: `Core` wraps a `StackError`; `Refused` says why Google said no (`ScopeInsufficient` with the scope, `ApiDisabled` with the activation link, `PermissionDenied`, `Conflict`, `RateLimited`, …) |
+
+There is no FRB wrapper for them.
 
 ## Logging
 
@@ -229,7 +244,7 @@ The host installs one process-wide, **redacted** log sink at startup:
 writes and cleanups), `Info` (writes and their outcome, token retries) and `Debug`
 (one line per HTTP request, reads, paging). Targets name the area (`http`, `auth`,
 `googleplay`, `googleplay.users`, `googleplay.edits`, `googleplay.tracks`,
-`googleplay.reviews`, `googleplay.icons`, `appstore`), so the host can map them to
+`googleplay.reviews`, `googleplay.icons`, `appstore`, `firebase`, `pubsub`), so the host can map them to
 logging categories.
 
 Every request logs its method, host and path (never the query), status and duration;
@@ -253,7 +268,8 @@ included), bodies (decompressed text; binary, oversized or disabled bodies are o
 with a state and their size), status, timing, HTTP version, the `operation` that caused
 the call (`reviews.fetch_customer_reviews`, `google.oauth.token`, …), the `provider`,
 the `account_id`, and a credential hint with a JWT's `exp`. The host encrypts entries
-and masks secrets itself; the core logs none of it. Without a sink nothing is captured.
+and masks secrets itself; the core logs none of it. Firebase and Pub/Sub entries arrive
+with their credentials already masked. Without a sink nothing is captured.
 The Flutter binding does not expose it. Entry fields, body states, credential hints and
 the full list of operation names: [docs/NETWORK_AUDIT.md](docs/NETWORK_AUDIT.md).
 
@@ -280,9 +296,9 @@ library with an Android and a JVM target:
 
 | Coordinates | Contents | JNA it brings |
 | --- | --- | --- |
-| `io.github.r1b2ns.stackconnect:stack-core:1.6.0` | the entry point: Gradle picks one of the two below per target | |
-| `…:stack-core-android:1.6.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
-| `…:stack-core-jvm:1.6.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
+| `io.github.r1b2ns.stackconnect:stack-core:1.7.0` | the entry point: Gradle picks one of the two below per target | |
+| `…:stack-core-android:1.7.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
+| `…:stack-core-jvm:1.7.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
 
 `just publish-kotlin` builds everything and publishes it to **`build/maven`** (gitignored).
 The version is `stackCoreVersion` in `bindings/kotlin/gradle.properties`; publishing the same
@@ -305,7 +321,7 @@ dependencyResolutionManagement {
 // build.gradle.kts of the module (Android + JVM targets only)
 kotlin {
     sourceSets {
-        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.6.0") }
+        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.7.0") }
     }
 }
 
@@ -348,6 +364,7 @@ crates/stack_core/                    # the core crate
   src/
     auth/es256.rs                     # ES256 (P-256 / .p8) JWT for App Store Connect
     auth/oauth_jwt.rs                 # Google service-account RS256 JWT-bearer -> access token
+    auth/google_auth.rs               # service account | host token, for every Google provider
     auth/host_token.rs                # host-supplied bearer token (user OAuth sign-in), asked per request
     auth/apple_session/               # Apple ID web sign-in: SRP, hashcash, 2FA flow, cookie jar,
                                       #   session blob, Developer Portal teams
@@ -380,6 +397,9 @@ crates/stack_core/                    # the core crate
                                       #   releases, release_change + track_writes (release management), users,
                                       #   store_page (icons from the public store page), error, timestamp, provider,
                                       #   normalize + stores (Stores category)
+    providers/google/                 # shared by Firebase and Pub/Sub: client, scopes, GoogleApiError
+    providers/firebase/               # projects, apps, remote_config/, analytics, messaging, app_distribution
+    providers/pubsub.rs               # Pub/Sub topic + push subscription of Play revenue alerts
     frb_api.rs / frb_generated.rs     # flutter_rust_bridge facade (feature = "frb")
     bin/uniffi-bindgen.rs             # embedded bindgen, pinned to the runtime version
     bin/apple_signin_probe.rs         # dev-only Apple ID sign-in CLI (feature = "apple-signin-probe")
@@ -416,7 +436,7 @@ Rust toolchain **1.96.0** (pinned in `rust-toolchain.toml`). Recipes via [`just`
 
 ```bash
 just                       # list recipes
-just test                  # cargo test -p stack_core (843 lib + 16 facade tests)
+just test                  # cargo test -p stack_core (1231 lib + 21 facade tests)
 just test-session-mode     # App Store Connect client tests on an Apple ID web session
 just build-xcframework     # Swift bindings + xcframework (macOS)
 just publish-kotlin        # Kotlin bindings (AAR + JVM jar) into build/maven
