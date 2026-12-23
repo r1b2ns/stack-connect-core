@@ -13,7 +13,7 @@ logged.
 | Installed with | `set_core_logger(logger, min_level)`, once, process-wide | `connect(…, debug_logger)`, `connect_with_access_token(…, debug_logger)` or `connect_with_apple_session(…, debug_logger)`, per provider |
 | Meant for | production builds, support, "what happened?" | a developer at a debugger |
 | Content | one redacted line per event, leveled, with a target | runnable cURL + full pretty-printed JSON responses |
-| Secrets | **never**: tokens, keys and JWTs removed, e-mails masked | **verbatim** (`Authorization: Bearer …`, the signed JWT assertion), except a host-supplied token's `Authorization` header and an Apple ID session's cookies, CSRF tokens and sign-in headers, which are redacted |
+| Secrets | **never**: tokens, keys and JWTs removed, e-mails masked | **verbatim** (`Authorization: Bearer …`, the signed JWT assertion), except a host-supplied token's `Authorization` header and an Apple ID session's cookies, CSRF tokens and sign-in headers, which are redacted. Firebase and Pub/Sub traces are always redacted (tokens, keys, push endpoints, download links) |
 
 They are independent: installing one does not install the other. Keep
 `DebugLogger` behind a debug launch flag; `CoreLogger` is safe to leave on.
@@ -109,6 +109,8 @@ The Dart (FRB) binding does not expose this sink yet.
 | `googleplay.reviews` | review paging and replies |
 | `googleplay.icons` | icons from the public store page |
 | `appstore` | App Store Connect review-submission decisions |
+| `firebase` | Firebase, Remote Config, Google Analytics, Cloud Messaging and App Distribution calls |
+| `pubsub` | Pub/Sub topics and subscriptions |
 
 ## Line formats
 

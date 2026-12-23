@@ -2,7 +2,8 @@
 
 The core can hand the host a structured record of **every HTTP exchange it
 performs**: App Store Connect API calls, the Apple ID web session (sign-in,
-olympus, iris, Developer Portal), Google Play and Google OAuth. The host stores
+olympus, iris, Developer Portal), Google Play, Firebase, Pub/Sub and Google
+OAuth. The host stores
 and displays them (StackConnect's *Network Audit* module); the core keeps
 nothing. This page covers the sink, the entry, the hints (operation, provider,
 credential) and the operation names.
@@ -13,7 +14,7 @@ credential) and the operation names.
 | --- | --- | --- | --- |
 | Injected with | `audit_sink` of `connect`, `connect_with_access_token`, `connect_with_apple_session`, `AppleIdSignIn(…)` | `set_core_logger`, process-wide | `debug_logger` of the `connect*` functions |
 | Content | one structured `NetworkAuditEntry` per exchange | one redacted text line per event | runnable cURL + pretty JSON |
-| Secrets | **raw**: the host encrypts at rest and masks | never | verbatim (some redacted) |
+| Secrets | **raw**: the host encrypts at rest and masks. Firebase and Pub/Sub entries arrive with tokens, keys, push endpoints and download links already masked | never | verbatim (some redacted) |
 
 They are independent: none feeds, changes or requires another.
 
@@ -75,7 +76,7 @@ unaudited. Adding it there means an FRB-side buffer like the debug logger's
 | `duration_ms` (`durationMs`) | until the response was read (or the failure) |
 | `attempt` | `1`; a retry of the same call is `2` (Google Play retries once on a 401 with a service account) |
 | `operation`, `parent_operation` (`parentOperation`) | why the call happened (see below) |
-| `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (reserved), `other` |
+| `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (Firebase, Remote Config, Analytics, FCM, App Distribution), `other` (Pub/Sub) |
 | `account_id` (`accountId`) | the host's account id; `nil` during an Apple ID sign-in |
 | `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated` |
 | `token_expires_at_ms` (`tokenExpiresAtMs`) | the `exp` of a JWT credential (App Store Connect bearer, OAuth assertion), in Unix **ms**; `nil` for opaque tokens |

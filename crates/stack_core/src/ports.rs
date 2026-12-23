@@ -70,7 +70,8 @@ pub trait DebugLogger: Send + Sync {
 /// are **raw**: credentials (bearer tokens, OAuth assertions and the access
 /// tokens in their responses, CSRF tokens, `Set-Cookie`) appear verbatim, so
 /// the host must keep them encrypted at rest and mask them itself. The core
-/// logs none of it.
+/// logs none of it. Firebase and Pub/Sub entries are the exception: their
+/// credentials are masked before they get here.
 ///
 /// Both methods are called synchronously on whichever thread the core is
 /// running: implement them as a cheap, non-blocking hand-off (e.g. append to
@@ -114,7 +115,8 @@ pub trait CoreLogger: Send + Sync {
 /// refreshes the value: the host owns the refresh token, caches the access
 /// token and refreshes it before it expires. The core never sees a refresh
 /// token. The token must carry the scopes of the service it is used for
-/// (Google Play: `androidpublisher` and `playdeveloperreporting`).
+/// (Google Play: `androidpublisher` and `playdeveloperreporting`; Firebase:
+/// see [`crate::facade::connect_firebase_with_access_token`]).
 ///
 /// The returned value is a bearer credential: the core never logs it, neither
 /// through [`CoreLogger`] nor through [`DebugLogger`] (the `Authorization`
