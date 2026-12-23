@@ -14,6 +14,7 @@ use super::areas::pull_requests::CodeHostPullRequests;
 use super::areas::releases::CodeHostReleases;
 use super::areas::repositories::CodeHostRepositories;
 use super::areas::settings::CodeHostRepositorySettings;
+use super::areas::webhooks::CodeHostWebhooks;
 use super::areas::CodeHostApi;
 use super::error::CodeHostError;
 use super::github::{GitHub, DEFAULT_BASE_URL};
@@ -177,6 +178,11 @@ impl CodeHostProvider {
     /// Repository settings and branch rules.
     pub fn settings(&self) -> Arc<CodeHostRepositorySettings> {
         CodeHostRepositorySettings::new(self.api.clone(), self.audit())
+    }
+
+    /// Repository webhooks.
+    pub fn webhooks(&self) -> Arc<CodeHostWebhooks> {
+        CodeHostWebhooks::new(self.api.clone(), self.audit())
     }
 }
 

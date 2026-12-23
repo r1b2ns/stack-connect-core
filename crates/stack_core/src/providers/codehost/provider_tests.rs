@@ -3,7 +3,8 @@ use std::collections::HashMap;
 use super::*;
 use crate::audit::testing::RecordingSink;
 use crate::audit::{NetworkAuditCredentialKind, NetworkAuditProvider};
-use crate::providers::codehost::github::test_support::{Host, TOKEN};
+use crate::providers::codehost::github::test_support::{repository, Host, TOKEN};
+use crate::providers::codehost::model::webhooks::CodeWebhookConfig;
 
 struct Store(HashMap<&'static str, &'static str>);
 
@@ -109,4 +110,28 @@ async fn an_audited_call_names_itself_and_hides_the_token() {
         NetworkAuditCredentialKind::GoogleAccessToken
     );
     assert!(!format!("{entry:?}").contains(TOKEN));
+}
+
+#[tokio::test]
+async fn an_audited_webhook_hides_its_secret() {
+    let host = Host::start().await;
+    host.post("/repos/octocat/hello/hooks")
+        .status(201)
+        .body(r#"{"id":1,"config":{"url":"https://push.example.com","secret":"********"}}"#)
+        .await;
+    let sink = RecordingSink::new(true);
+    let config = CodeWebhookConfig {
+        url: "https://push.example.com".into(),
+        secret: "whsec-private".into(),
+        events: vec!["star".into()],
+    };
+    assert!(!format!("{config:?}").contains("whsec-private"));
+    audited(&host, &sink)
+        .webhooks()
+        .create(repository(), config)
+        .await
+        .unwrap();
+    let all = format!("{:?}", sink.entries());
+    assert!(!all.contains("whsec-private"), "{all}");
+    assert!(all.contains("push.example.com"));
 }

@@ -14,6 +14,7 @@ pub(crate) mod pull_requests;
 pub(crate) mod releases;
 pub(crate) mod repository;
 pub(crate) mod settings;
+pub(crate) mod webhooks;
 
 /// Who the token belongs to.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]

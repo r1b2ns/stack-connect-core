@@ -18,6 +18,7 @@ pub(crate) mod pull_requests;
 pub(crate) mod releases;
 pub(crate) mod repositories;
 pub(crate) mod settings;
+pub(crate) mod webhooks;
 
 /// A whole adapter: every area of one host.
 pub(crate) trait CodeHostApi:
@@ -31,6 +32,7 @@ pub(crate) trait CodeHostApi:
     + releases::ReleasesApi
     + feed::FeedApi
     + settings::SettingsApi
+    + webhooks::WebhooksApi
 {
 }
 
@@ -45,6 +47,7 @@ impl<T> CodeHostApi for T where
         + releases::ReleasesApi
         + feed::FeedApi
         + settings::SettingsApi
+        + webhooks::WebhooksApi
 {
 }
 

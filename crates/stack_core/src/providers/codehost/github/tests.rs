@@ -1,4 +1,4 @@
-use super::test_support::{repository, Host, TOKEN};
+use super::test_support::{repository, user, Host, TOKEN};
 use super::*;
 use crate::providers::codehost::areas::repositories::RepositoriesApi;
 use crate::providers::codehost::error::CodeHostError;
@@ -100,4 +100,74 @@ fn pages_encode_names_and_need_a_web_address() {
     );
     assert_eq!(page(None, "tree/main"), None);
     assert_eq!(page(Some("javascript:alert(1)"), "tree/main"), None);
+}
+
+/// A capability of the host's table must not answer that it is not supported.
+#[tokio::test]
+async fn github_implements_every_capability_it_lists() {
+    use crate::providers::codehost::areas::{
+        deployments::DeploymentsApi, feed::FeedApi, releases::ReleasesApi,
+    };
+    use crate::providers::codehost::kind::CodeHostCapability as Capability;
+    use crate::providers::codehost::model::repository::CodeRepositorySearchSort;
+
+    let host = Host::start().await;
+    let github = host.github();
+    let repository = repository();
+    let mut checked = Vec::new();
+    let mut check = |capability: Capability, error: Option<CodeHostError>| {
+        assert!(
+            !matches!(error, Some(CodeHostError::Unsupported { .. })),
+            "{capability:?}"
+        );
+        checked.push(capability);
+    };
+    check(
+        Capability::RepositoryExtras,
+        github.extras(&repository).await.err(),
+    );
+    check(Capability::Starring, github.starred().await.err());
+    check(
+        Capability::Starring,
+        github.set_starred(&repository, true).await.err(),
+    );
+    check(Capability::Watching, github.watched(&[]).await.err());
+    check(
+        Capability::Watching,
+        github.set_watching(&repository, true).await.err(),
+    );
+    check(
+        Capability::RepositorySearch,
+        github
+            .search("x", CodeRepositorySearchSort::BestMatch, None)
+            .await
+            .err(),
+    );
+    check(
+        Capability::Contributors,
+        github.contributors(&repository).await.err(),
+    );
+    check(
+        Capability::Releases,
+        github.releases(&repository, None).await.err(),
+    );
+    check(
+        Capability::ReleaseLookupById,
+        github.release_by_id(&repository, "1").await.err(),
+    );
+    check(
+        Capability::ActivityFeed,
+        github.activity(&user("octocat"), &[]).await.err(),
+    );
+    check(
+        Capability::InboxReadState,
+        github.mark_all_read().await.err(),
+    );
+    check(
+        Capability::DeploymentReviews,
+        github.pending(&repository, "1").await.err(),
+    );
+    assert!(checked
+        .iter()
+        .all(|capability| CodeHostKind::GitHub.capabilities().contains(capability)));
 }

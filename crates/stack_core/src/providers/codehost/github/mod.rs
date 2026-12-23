@@ -30,6 +30,7 @@ mod pull_requests;
 mod releases;
 mod repositories;
 mod settings;
+mod webhooks;
 mod workflow_jobs;
 
 /// The REST API of github.com.

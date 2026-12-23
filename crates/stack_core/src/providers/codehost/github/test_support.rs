@@ -69,6 +69,7 @@ impl Host {
             method,
             path: path.to_string(),
             query: Vec::new(),
+            body_contains: None,
             answer: ResponseTemplate::new(200),
         }
     }
@@ -101,6 +102,7 @@ pub(crate) struct Route<'a> {
     method: &'static str,
     path: String,
     query: Vec<(String, String)>,
+    body_contains: Option<&'static str>,
     answer: ResponseTemplate,
 }
 
@@ -108,6 +110,12 @@ impl Route<'_> {
     /// Only for a request with this query parameter.
     pub(crate) fn query(mut self, name: &str, value: &str) -> Self {
         self.query.push((name.into(), value.into()));
+        self
+    }
+
+    /// Only for a request whose body has `text`.
+    pub(crate) fn body_contains(mut self, text: &'static str) -> Self {
+        self.body_contains = Some(text);
         self
     }
 
@@ -139,6 +147,7 @@ impl Route<'_> {
             method,
             path,
             query: wanted,
+            body_contains,
             ..
         } = self;
         Mock::given(move |request: &Request| {
@@ -147,6 +156,8 @@ impl Route<'_> {
                 && wanted
                     .iter()
                     .all(|(name, value)| query(request, name).as_ref() == Some(value))
+                && body_contains
+                    .is_none_or(|text| String::from_utf8_lossy(&request.body).contains(text))
         })
         .respond_with(self.answer)
         .mount(self.server)

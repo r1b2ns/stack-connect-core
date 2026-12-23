@@ -122,6 +122,7 @@ pub use providers::codehost::areas::pull_requests::CodeHostPullRequests;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
 pub use providers::codehost::areas::settings::CodeHostRepositorySettings;
+pub use providers::codehost::areas::webhooks::CodeHostWebhooks;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
 pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, CodeHostKind};
 pub use providers::codehost::logic::diffs::{
@@ -193,6 +194,10 @@ pub use providers::codehost::model::settings::{
     CodeSettingsAccess, CodeSettingsPermission, GitHubBranchProtection, GitHubMergeMessage,
     GitHubMergeSettings, GitHubMergeTitle, GitHubPushRestrictions, GitHubSettings,
     GitHubSquashMessage, GitHubSquashTitle,
+};
+pub use providers::codehost::model::webhooks::{
+    code_webhook_events, code_webhook_is_up_to_date, CodeWebhook, CodeWebhookAlert,
+    CodeWebhookConfig,
 };
 pub use providers::codehost::model::CodeHostUser;
 pub use providers::codehost::provider::CodeHostProvider;

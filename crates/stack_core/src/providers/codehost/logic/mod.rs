@@ -5,6 +5,7 @@ pub(crate) mod diffs;
 pub(crate) mod issues;
 pub(crate) mod log_excerpt;
 pub(crate) mod natural_order;
+pub(crate) mod relay_webhooks;
 pub(crate) mod runs;
 pub(crate) mod tags;
 pub(crate) mod tasks;
