@@ -204,4 +204,23 @@ do {
     fail("unexpected error: \(error)")
 }
 
+// Firebase is additive for Swift: it connects, and its own typed error crosses.
+do {
+    let firebase = try connectFirebase(
+        accountId: "firebase-bot", store: playStore, debugLogger: nil)
+    let template = try remoteConfigSnapshot(
+        version: RemoteConfigVersionInfo(
+            number: "1", updateTime: nil, author: nil, origin: nil, isForced: false,
+            isRollback: false, rollbackSource: nil, note: nil, isLegacy: false, isFirst: true),
+        json: "{}"
+    ).template
+    _ = try await firebase.remoteConfig().publish(
+        projectId: "aurora-notes-demo", template: template, etag: nil)
+    fail("expected a publish without an ETag to be refused")
+} catch GoogleApiError.MissingEtag {
+    print("ok: a Remote Config publish without an ETag -> GoogleApiError.MissingEtag")
+} catch {
+    fail("unexpected error: \(error)")
+}
+
 print("SMOKE PASSED")

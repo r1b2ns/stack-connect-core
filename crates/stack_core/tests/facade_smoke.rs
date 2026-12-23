@@ -8,9 +8,11 @@ use std::sync::Mutex;
 use std::collections::HashMap;
 
 use stack_core::{
-    available_services, connect, connect_with_access_token, connect_with_apple_session,
-    credential_schema, set_core_logger, AccessTokenProvider, AppleIdSignIn, Capability, CoreLogger,
-    CredentialStore, LogLevel, Provider, ServiceKind, SessionStore, StackError,
+    available_services, connect, connect_firebase, connect_firebase_with_access_token,
+    connect_google_pubsub, connect_with_access_token, connect_with_apple_session,
+    credential_schema, remote_config_diff, remote_config_snapshot, set_core_logger,
+    AccessTokenProvider, AppleIdSignIn, Capability, CoreLogger, CredentialStore, GoogleApiError,
+    LogLevel, Provider, RemoteConfigVersionInfo, ServiceKind, SessionStore, StackError,
 };
 
 #[test]
@@ -415,4 +417,105 @@ async fn apple_id_sign_in_is_constructible_offline_and_not_finished() {
         sign_in.finish().await,
         Err(StackError::Auth { .. })
     ));
+}
+
+// ---- Firebase and Pub/Sub --------------------------------------------------
+
+const FIREBASE_EMAIL: &str = "firebase-bot@aurora-notes-demo.iam.gserviceaccount.com";
+
+fn remote_config_version(number: &str) -> RemoteConfigVersionInfo {
+    RemoteConfigVersionInfo {
+        number: number.into(),
+        update_time: None,
+        author: None,
+        origin: None,
+        is_forced: false,
+        is_rollback: false,
+        rollback_source: None,
+        note: None,
+        is_legacy: false,
+        is_first: false,
+    }
+}
+
+#[test]
+fn firebase_and_pubsub_connect_with_a_key_and_without_its_id() {
+    let store = MapStore::new(&[
+        ("clientEmail", FIREBASE_EMAIL),
+        ("privateKey", PLAY_PKCS8_PEM),
+    ]);
+    assert!(connect_firebase("acct-1".into(), store.clone(), None, None).is_ok());
+    assert!(connect_google_pubsub("acct-1".into(), store, None, None).is_ok());
+}
+
+#[test]
+fn an_unusable_firebase_key_is_refused_at_connect() {
+    for secrets in [
+        vec![("clientEmail", FIREBASE_EMAIL)],
+        vec![("privateKey", PLAY_PKCS8_PEM), ("clientEmail", " ")],
+        vec![("clientEmail", FIREBASE_EMAIL), ("privateKey", "not a key")],
+        vec![
+            ("clientEmail", FIREBASE_EMAIL),
+            ("privateKey", PLAY_PKCS8_PEM),
+            ("tokenUri", "http://oauth.example.com/token"),
+        ],
+    ] {
+        let store = MapStore::new(&secrets);
+        assert!(
+            matches!(
+                connect_firebase("acct-1".into(), store.clone(), None, None),
+                Err(StackError::InvalidCredentials { .. })
+            ),
+            "{secrets:?}"
+        );
+        assert!(matches!(
+            connect_google_pubsub("acct-1".into(), store, None, None),
+            Err(StackError::InvalidCredentials { .. })
+        ));
+    }
+}
+
+#[tokio::test]
+async fn an_ended_google_sign_in_is_an_auth_error_of_every_firebase_call() {
+    let tokens = FailingTokens::new(|| StackError::Auth {
+        message: "invalid_grant".into(),
+    });
+    let provider = connect_firebase_with_access_token("acct-1".into(), tokens, None, None).unwrap();
+    let is_ended = |error: GoogleApiError| {
+        matches!(error, GoogleApiError::Core { error: StackError::Auth { message } }
+            if message == "invalid_grant")
+    };
+    assert!(is_ended(provider.validate().await.unwrap_err()));
+    let apps = provider.apps().fetch_apps("aurora-notes-demo".into()).await;
+    assert_eq!(apps.failures.len(), 3);
+    assert!(apps.failures.into_iter().all(|f| is_ended(f.error)));
+}
+
+#[tokio::test]
+async fn a_remote_config_template_is_never_published_without_an_etag() {
+    let tokens = FailingTokens::new(|| StackError::Network {
+        message: "offline".into(),
+    });
+    let remote_config = connect_firebase_with_access_token("acct-1".into(), tokens, None, None)
+        .unwrap()
+        .remote_config();
+    let snapshot = remote_config_snapshot(remote_config_version("1"), "{}").unwrap();
+    assert!(matches!(
+        remote_config
+            .publish("aurora-notes-demo".into(), snapshot.template, None)
+            .await,
+        Err(GoogleApiError::MissingEtag)
+    ));
+}
+
+#[test]
+fn remote_config_versions_are_compared_offline() {
+    let snapshot = |number: &str, value: &str| {
+        let json =
+            format!(r#"{{"parameters": {{"p": {{"defaultValue": {{"value": "{value}"}}}}}}}}"#);
+        remote_config_snapshot(remote_config_version(number), &json).unwrap()
+    };
+    let diff = remote_config_diff(&snapshot("1", "a"), &snapshot("2", "b"));
+    assert_eq!(diff.change_count, 1);
+    assert_eq!(diff.parameters[0].name, "p");
 }

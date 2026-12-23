@@ -231,4 +231,91 @@ class SmokeTest {
         val error = assertFailsWith<ExportFileException.UnsupportedVersion> { openExportContainer(newer, "") }
         assertEquals(200u.toUByte(), error.version)
     }
+
+    // Firebase and Pub/Sub
+
+    private fun firebaseStore() = MapCredentialStore(
+        mapOf(
+            "clientEmail" to "firebase-bot@aurora-notes-demo.iam.gserviceaccount.com",
+            "privateKey" to fixtures.resolve("test_rsa_private_pkcs8.pem").readText(),
+        ),
+    )
+
+    private fun endedSignIn() = object : AccessTokenProvider {
+        override suspend fun accessToken(accountId: String): String =
+            throw StackException.Auth("invalid_grant")
+    }
+
+    private fun version(number: String) = RemoteConfigVersionInfo(
+        number = number, updateTime = null, author = null, origin = null, isForced = false,
+        isRollback = false, rollbackSource = null, note = null, isLegacy = false, isFirst = false,
+    )
+
+    @Test
+    fun `Firebase and PubSub connect with a service account key`() {
+        connectFirebase("fb-1", firebaseStore(), debugLogger = null).use { firebase ->
+            firebase.projects().close()
+            firebase.apps().close()
+            firebase.remoteConfig().close()
+            firebase.analytics().close()
+            firebase.messaging().close()
+            firebase.appDistribution().close()
+        }
+        connectGooglePubsub("gp-1", firebaseStore(), debugLogger = null).close()
+        assertFailsWith<StackException.InvalidCredentials> {
+            connectFirebase("fb-1", MapCredentialStore(emptyMap()), debugLogger = null)
+        }
+    }
+
+    @Test
+    fun `a Firebase error carries the core error it comes from`() = runBlocking {
+        connectFirebaseWithAccessToken("fb-2", endedSignIn(), debugLogger = null).use { firebase ->
+            val error = assertFailsWith<GoogleApiException.Core> { firebase.validate() }
+            assertEquals("invalid_grant", assertNotNull(error.error as? StackException.Auth).detail)
+
+            val apps = firebase.apps().use { it.fetchApps("aurora-notes-demo") }
+            assertEquals(FirebaseAppKind.entries, apps.failures.map { it.kind })
+            assertTrue(apps.failures.all { it.error is GoogleApiException.Core })
+
+            val invalid = assertFailsWith<GoogleApiException.InvalidArgument> {
+                firebase.appDistribution().use { it.fetchReleases("not-an-app-id") }
+            }
+            assertTrue(invalid.detail.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `Remote Config is read, edited, compared and never published without an ETag`() = runBlocking {
+        val old = remoteConfigSnapshot(
+            version("9"),
+            """{"conditions": [{"name": "Beta", "expression": "percent <= 10"}],
+                "parameters": {"banner": {"valueType": "BOOLEAN", "defaultValue": {"value": "true"},
+                                          "conditionalValues": {"Beta": {"useInAppDefault": true}}, "future": 1.10}}}""",
+        )
+        val banner = old.template.parameters.single()
+        assertEquals(RemoteConfigValueType.Boolean, banner.valueType)
+        assertEquals(RemoteConfigValueContent.InAppDefault, banner.conditionalValues.getValue("Beta").content)
+        assertEquals("""{"future":1.10}""", banner.extraJson)
+
+        val edited = old.template.copy(
+            parameters = listOf(
+                banner.copy(defaultValue = RemoteConfigValueInfo(RemoteConfigValueContent.Text("false"))),
+            ),
+        )
+        val diff = remoteConfigDiff(old, old.copy(version = version("10"), template = edited))
+        assertEquals(1u, diff.changeCount)
+        val change = assertNotNull(diff.parameters.single().fields.single() as? RemoteConfigParameterField.Value).change
+        assertEquals(RemoteConfigValueContent.Text("true"), change.old)
+        assertEquals(RemoteConfigTextChange.Short, change.text)
+        assertTrue(isRemoteConfigVersionOlder(version("9"), version("10")))
+        assertEquals(1u, remoteConfigContents(edited).parameterCount)
+        assertEquals("{\n  \"a\": 1.10\n}", formatJson("""{"a":1.10}"""))
+
+        connectFirebaseWithAccessToken("fb-3", endedSignIn(), debugLogger = null).use { firebase ->
+            assertFailsWith<GoogleApiException.MissingEtag> {
+                firebase.remoteConfig().use { it.publish("aurora-notes-demo", edited, etag = null) }
+            }
+        }
+        Unit
+    }
 }
