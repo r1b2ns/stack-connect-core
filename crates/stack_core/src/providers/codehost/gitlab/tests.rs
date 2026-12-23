@@ -1,5 +1,6 @@
 use super::test_support::{at, repository, Host, TOKEN};
 use super::*;
+use crate::providers::codehost::areas::issues::IssuesApi;
 use crate::providers::codehost::areas::pipelines::PipelinesApi;
 use crate::providers::codehost::areas::repositories::RepositoriesApi;
 use crate::providers::codehost::error::CodeHostError;
@@ -88,6 +89,24 @@ async fn a_server_that_refuses_the_connection_may_be_a_wrong_address() {
         gitlab.current_user().await,
         Err(CodeHostError::Network { .. })
     ));
+}
+
+#[tokio::test]
+async fn a_project_is_named_by_its_id_else_by_its_encoded_path() {
+    let host = Host::start().await;
+    let encoded = "/api/v4/projects/northwind%2Fmobile%2Fapp/issues/1";
+    for path in [at("/issues/1"), encoded.to_string()] {
+        host.get(&path)
+            .body(r#"{"iid":1,"title":"Crash","state":"opened"}"#)
+            .await;
+    }
+    let mut repository = repository();
+    for external_id in ["42", "", "northwind%2Fmobile%2Fapp"] {
+        repository.external_id = external_id.into();
+        let issue = host.gitlab().issue(&repository, 1).await;
+        assert!(issue.is_ok(), "{external_id:?}: {issue:?}");
+    }
+    assert_eq!(host.requests(encoded).await.len(), 2);
 }
 
 /// A relative or a blank segment would reach another resource with the
