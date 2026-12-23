@@ -2,6 +2,8 @@
 //! any request.
 
 pub(crate) mod diffs;
+#[cfg(test)]
+pub(crate) mod html_text;
 pub(crate) mod instance_address;
 pub(crate) mod issues;
 pub(crate) mod log_excerpt;

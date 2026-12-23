@@ -6,6 +6,7 @@
 //! without one gets the answer of a bad token, so on a write that answer is
 //! [`CodeHostError::MissingScope`].
 
+use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -39,6 +40,7 @@ mod repositories;
 mod review_writes;
 mod threads;
 mod timeline;
+mod work_items;
 
 /// Every organization is under it.
 pub(crate) const SITE: &str = "https://dev.azure.com";
@@ -195,6 +197,19 @@ impl AzureDevOps {
         Ok(items)
     }
 
+    /// `read`, telling a token without the scope it takes from a bad one: both
+    /// get the same answer, but only the first still reads the projects.
+    async fn read_scoped<T>(&self, read: impl Future<Output = Result<T>>) -> Result<T> {
+        let result = read.await;
+        if !matches!(result, Err(CodeHostError::InvalidToken)) {
+            return result;
+        }
+        match self.get(self.first_project_url()?).await {
+            Ok(_) => Err(CodeHostError::MissingScope),
+            Err(_) => result,
+        }
+    }
+
     // MARK: - Writes
 
     async fn write(&self, method: Method, url: Url, body: Option<&Value>) -> Result<Answer> {
@@ -250,6 +265,14 @@ fn project_name(repository: &CodeHostRepository) -> Result<&str> {
             "the path of the repository is not organization/project/repository",
         )),
     }
+}
+
+/// The page of the project, from the repository's
+/// (`…/Mobile/_git/app`).
+fn project_page(repository: &CodeHostRepository) -> Option<String> {
+    let page = web_url(repository.web_url.as_deref())?;
+    page.split_once("/_git/")
+        .map(|(project, _)| project.to_string())
 }
 
 /// `refs/heads/main`, `refs/tags/v1.0`.
