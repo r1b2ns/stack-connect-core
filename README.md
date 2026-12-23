@@ -29,14 +29,14 @@ each as an `async` sub-object off `Provider`:
 | --- | --- |
 | `Apps` | list apps (`GET /v1/apps`, `links.next` pagination) |
 | `Reviews` | customer reviews (paged) + reply/delete + review submissions |
-| `AppStoreVersions` | versions read (the date of a scheduled release included) + create/update/delete; App Review details read + create/update |
+| `AppStoreVersions` | versions read (the date of a scheduled release included) + create/update/delete; App Review details read + create/update; localizations read + `update_localization` (sets) or `change_localization` (sets, or empties with `AttributeChange.Clear`, sent as `null`) |
 | `Builds` | enriched read + page/group/detail/current + lifecycle/relationship writes |
 | `BetaGroups` | groups + testers read/write, tester count, resend invite |
 | `BetaBuildLocalizations` | per-build "What to Test" read/write |
 | `BetaAppLocalizations` | app-level feedback email + description read/write |
 | `BetaAppReviewDetail` | TestFlight "Test Information" (contact + demo account) |
 | `BetaFeedback` | TestFlight tester feedback: screenshot and crash submissions (newest first, with tester + build), crash log text, delete; screenshot URLs are passed through with their expiration date |
-| `AppMetadata` | app info / localizations |
+| `AppMetadata` | app info / localizations; `change_app_info_localization_privacy` can also empty a privacy URL or text |
 | `AccessibilityDeclarations` | accessibility declarations |
 | `Users` | team users + invitations |
 | `Devices` · `BundleIds` · `Certificates` · `Profiles` | provisioning |

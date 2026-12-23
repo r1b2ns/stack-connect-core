@@ -245,6 +245,18 @@ class SmokeTest {
         assertEquals(date, version.copy(earliestReleaseDate = date).earliestReleaseDate)
     }
 
+    @Test
+    fun `an update names only what it changes`() {
+        val texts = AppStoreLocalizationUpdate(
+            keywords = AttributeChange.Set("notes,sync"),
+            supportUrl = AttributeChange.Clear,
+        )
+        assertEquals(AttributeChange.Clear, texts.supportUrl)
+        assertNull(texts.marketingUrl)
+        val privacy = AppInfoLocalizationPrivacyUpdate(privacyPolicyUrl = AttributeChange.Clear)
+        assertNull(privacy.privacyChoicesUrl)
+    }
+
     // Firebase and Pub/Sub
 
     private fun firebaseStore() = MapCredentialStore(

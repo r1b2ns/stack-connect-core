@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::audit::{AuditBinding, AuditTarget};
+use crate::domain::localization_updates::AppInfoLocalizationPrivacyUpdate;
 use crate::domain::{AppCategoryInfo, AppInfoDetails, AppInfoLocalizationInfo};
 use crate::error::StackError;
 
@@ -50,6 +51,14 @@ pub(crate) trait AppMetadataImpl: Send + Sync {
         privacy_policy_url: Option<String>,
         privacy_choices_url: Option<String>,
         privacy_policy_text: Option<String>,
+    ) -> Result<AppInfoLocalizationInfo, StackError>;
+
+    /// Applies `update` to the privacy attributes of the app-info localization
+    /// `id`.
+    async fn change_app_info_localization_privacy(
+        &self,
+        id: String,
+        update: AppInfoLocalizationPrivacyUpdate,
     ) -> Result<AppInfoLocalizationInfo, StackError>;
 
     /// Creates an app-info localization for `app_info_id` in `locale`, always
@@ -222,6 +231,30 @@ impl AppMetadata {
                     privacy_choices_url,
                     privacy_policy_text,
                 ),
+            )
+            .await
+    }
+
+    /// Applies `update` to the privacy attributes of the app-info localization
+    /// `id` and returns the updated localization. Next to setting an attribute,
+    /// as [`Self::update_app_info_localization_privacy`] does, it can empty one:
+    /// a [`crate::AttributeChange::Clear`] is sent as `null`, and an attribute
+    /// without a change is not sent.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] when App Store Connect reports pending
+    /// agreements, [`StackError::Http`] on any other non-2xx response,
+    /// [`StackError::Decode`] on malformed JSON, or [`StackError::Network`] on
+    /// transport failure.
+    pub async fn change_app_info_localization_privacy(
+        &self,
+        id: String,
+        update: AppInfoLocalizationPrivacyUpdate,
+    ) -> Result<AppInfoLocalizationInfo, StackError> {
+        self.audit
+            .run(
+                "app_metadata.change_app_info_localization_privacy",
+                self.inner.change_app_info_localization_privacy(id, update),
             )
             .await
     }

@@ -6,6 +6,9 @@ use super::auth::SessionAuth;
 use super::client::AppStoreClient;
 use super::stores::AppStoreStores;
 use crate::auth::es256::{AppStoreAuthenticator, KeyScope};
+use crate::domain::localization_updates::{
+    AppInfoLocalizationPrivacyUpdate, AppStoreLocalizationUpdate,
+};
 use crate::domain::server_notifications::{
     AppServerNotificationUrls, AppServerNotificationUrlsUpdate,
 };
@@ -682,6 +685,14 @@ impl AppStoreVersionsImpl for AppStoreAppStoreVersions {
             )
             .await
     }
+
+    async fn change_localization(
+        &self,
+        id: String,
+        update: AppStoreLocalizationUpdate,
+    ) -> Result<(), StackError> {
+        self.client.change_localization(&id, &update).await
+    }
 }
 
 /// App Store Connect implementation of the [`BuildsImpl`] capability contract.
@@ -1056,6 +1067,16 @@ impl AppMetadataImpl for AppStoreAppMetadata {
                 privacy_choices_url.as_deref(),
                 privacy_policy_text.as_deref(),
             )
+            .await
+    }
+
+    async fn change_app_info_localization_privacy(
+        &self,
+        id: String,
+        update: AppInfoLocalizationPrivacyUpdate,
+    ) -> Result<AppInfoLocalizationInfo, StackError> {
+        self.client
+            .change_app_info_localization_privacy(&id, &update)
             .await
     }
 

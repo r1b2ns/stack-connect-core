@@ -624,8 +624,8 @@ fn every_operation_name_is_documented() {
     }
     names.sort_unstable();
     names.dedup();
-    // 139 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
-    assert_eq!(names.len(), 155, "{names:?}");
+    // 141 capability methods + provider (2) + sync (8) + sign-in (3) + 3 internal steps.
+    assert_eq!(names.len(), 157, "{names:?}");
     let missing: Vec<_> = names
         .iter()
         .filter(|name| !doc.contains(&format!("`{name}`")))

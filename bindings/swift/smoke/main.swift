@@ -213,6 +213,16 @@ guard scheduledVersion.earliestReleaseDate == nil else {
 }
 print("ok: AppStoreVersionInfo.earliestReleaseDate is optional to pass")
 
+// An update names only what it changes.
+let textsUpdate = AppStoreLocalizationUpdate(keywords: .set(value: "notes,sync"), supportUrl: .clear)
+let privacyUpdate = AppInfoLocalizationPrivacyUpdate(privacyPolicyUrl: .clear)
+guard textsUpdate.supportUrl == .clear, textsUpdate.marketingUrl == nil,
+    privacyUpdate.privacyChoicesUrl == nil
+else {
+    fail("an update changes more than it was told to")
+}
+print("ok: a URL is cleared with AttributeChange.clear, the rest is left out")
+
 // Firebase is additive for Swift: it connects, and its own typed error crosses.
 do {
     let firebase = try connectFirebase(

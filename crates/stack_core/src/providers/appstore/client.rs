@@ -17,6 +17,9 @@ use super::webhooks;
 use crate::audit::{self, NetworkAuditCredentialKind};
 use crate::auth::apple_session::transport::decode_session_body;
 use crate::auth::es256::AppStoreAuthenticator;
+use crate::domain::localization_updates::{
+    AppInfoLocalizationPrivacyUpdate, AppStoreLocalizationUpdate, AttributeChange,
+};
 use crate::domain::server_notifications::{
     AppServerNotificationUrls, AppServerNotificationUrlsUpdate,
 };
@@ -5649,25 +5652,33 @@ impl AppStoreClient {
         privacy_choices_url: Option<&str>,
         privacy_policy_text: Option<&str>,
     ) -> Result<AppInfoLocalizationInfo, StackError> {
+        let update = AppInfoLocalizationPrivacyUpdate {
+            privacy_policy_url: AttributeChange::set(privacy_policy_url),
+            privacy_choices_url: AttributeChange::set(privacy_choices_url),
+            privacy_policy_text: AttributeChange::set(privacy_policy_text),
+        };
+        self.change_app_info_localization_privacy(id, &update).await
+    }
+
+    /// Applies `update` to the app-info localization identified by `id`: the
+    /// same request as [`Self::update_app_info_localization_privacy`], where a
+    /// cleared attribute is sent as `null`.
+    ///
+    /// # Errors
+    /// As [`Self::update_app_info_localization_privacy`].
+    pub(crate) async fn change_app_info_localization_privacy(
+        &self,
+        id: &str,
+        update: &AppInfoLocalizationPrivacyUpdate,
+    ) -> Result<AppInfoLocalizationInfo, StackError> {
         let url = format!("{}/v1/appInfoLocalizations/{id}", self.base_url);
         let token = self.auth.credential().await?;
-
-        let mut attributes = serde_json::Map::new();
-        if let Some(value) = privacy_policy_url {
-            attributes.insert("privacyPolicyUrl".into(), json!(value));
-        }
-        if let Some(value) = privacy_choices_url {
-            attributes.insert("privacyChoicesUrl".into(), json!(value));
-        }
-        if let Some(value) = privacy_policy_text {
-            attributes.insert("privacyPolicyText".into(), json!(value));
-        }
 
         let request_body = json!({
             "data": {
                 "type": "appInfoLocalizations",
                 "id": id,
-                "attributes": attributes
+                "attributes": update.attributes()
             }
         });
 
@@ -5838,34 +5849,36 @@ impl AppStoreClient {
         marketing_url: Option<&str>,
         whats_new: Option<&str>,
     ) -> Result<(), StackError> {
+        let update = AppStoreLocalizationUpdate {
+            description: AttributeChange::set(description),
+            keywords: AttributeChange::set(keywords),
+            promotional_text: AttributeChange::set(promotional_text),
+            support_url: AttributeChange::set(support_url),
+            marketing_url: AttributeChange::set(marketing_url),
+            whats_new: AttributeChange::set(whats_new),
+        };
+        self.change_localization(id, &update).await
+    }
+
+    /// Applies `update` to the App Store version localization identified by
+    /// `id`: the same request as [`Self::update_localization`], where a cleared
+    /// attribute is sent as `null`.
+    ///
+    /// # Errors
+    /// As [`Self::update_localization`].
+    pub(crate) async fn change_localization(
+        &self,
+        id: &str,
+        update: &AppStoreLocalizationUpdate,
+    ) -> Result<(), StackError> {
         let url = format!("{}/v1/appStoreVersionLocalizations/{id}", self.base_url);
         let token = self.auth.credential().await?;
-
-        let mut attributes = serde_json::Map::new();
-        if let Some(value) = description {
-            attributes.insert("description".into(), json!(value));
-        }
-        if let Some(value) = keywords {
-            attributes.insert("keywords".into(), json!(value));
-        }
-        if let Some(value) = promotional_text {
-            attributes.insert("promotionalText".into(), json!(value));
-        }
-        if let Some(value) = support_url {
-            attributes.insert("supportUrl".into(), json!(value));
-        }
-        if let Some(value) = marketing_url {
-            attributes.insert("marketingUrl".into(), json!(value));
-        }
-        if let Some(value) = whats_new {
-            attributes.insert("whatsNew".into(), json!(value));
-        }
 
         let request_body = json!({
             "data": {
                 "type": "appStoreVersionLocalizations",
                 "id": id,
-                "attributes": attributes
+                "attributes": update.attributes()
             }
         });
 
@@ -14031,6 +14044,86 @@ mod tests {
             )
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn change_localization_sends_a_cleared_url_as_null() {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/v1/appStoreVersionLocalizations/vloc-1"))
+            .and(wiremock::matchers::body_json(serde_json::json!({
+                "data": {
+                    "type": "appStoreVersionLocalizations",
+                    "id": "vloc-1",
+                    "attributes": {
+                        "keywords": "notes,sync",
+                        "supportUrl": null,
+                        "marketingUrl": null
+                    }
+                }
+            })))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let update = AppStoreLocalizationUpdate {
+            keywords: AttributeChange::set(Some("notes,sync")),
+            support_url: Some(AttributeChange::Clear),
+            marketing_url: Some(AttributeChange::Clear),
+            ..Default::default()
+        };
+        client(server.uri())
+            .change_localization("vloc-1", &update)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn change_app_info_localization_privacy_sends_a_cleared_url_as_null() {
+        let server = MockServer::start().await;
+        Mock::given(method("PATCH"))
+            .and(path("/v1/appInfoLocalizations/aloc-1"))
+            .and(wiremock::matchers::body_json(serde_json::json!({
+                "data": {
+                    "type": "appInfoLocalizations",
+                    "id": "aloc-1",
+                    "attributes": {
+                        "privacyPolicyUrl": "https://example.com/privacy",
+                        "privacyChoicesUrl": null
+                    }
+                }
+            })))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "data": {
+                    "type": "appInfoLocalizations",
+                    "id": "aloc-1",
+                    "attributes": {
+                        "locale": "en-US",
+                        "name": "Aurora Notes",
+                        "privacyPolicyUrl": "https://example.com/privacy",
+                        "privacyChoicesUrl": null
+                    }
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let update = AppInfoLocalizationPrivacyUpdate {
+            privacy_policy_url: AttributeChange::set(Some("https://example.com/privacy")),
+            privacy_choices_url: Some(AttributeChange::Clear),
+            privacy_policy_text: None,
+        };
+        let localization = client(server.uri())
+            .change_app_info_localization_privacy("aloc-1", &update)
+            .await
+            .unwrap();
+        assert_eq!(
+            localization.privacy_policy_url.as_deref(),
+            Some("https://example.com/privacy")
+        );
+        assert!(localization.privacy_choices_url.is_none());
     }
 
     #[tokio::test]

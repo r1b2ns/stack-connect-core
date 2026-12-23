@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use crate::audit::{AuditBinding, AuditTarget};
+use crate::domain::localization_updates::AppStoreLocalizationUpdate;
 use crate::domain::{
     AppReviewDetailInfo, AppStoreLocalizationInfo, AppStoreVersionInfo, PhasedReleaseInfo,
     ScreenshotInfo, ScreenshotSetInfo,
@@ -179,6 +180,13 @@ pub(crate) trait AppStoreVersionsImpl: Send + Sync {
         demo_account_password: Option<String>,
         is_demo_account_required: Option<bool>,
     ) -> Result<AppReviewDetailInfo, StackError>;
+
+    /// Applies `update` to the version localization identified by `id`.
+    async fn change_localization(
+        &self,
+        id: String,
+        update: AppStoreLocalizationUpdate,
+    ) -> Result<(), StackError>;
 
     /// Creates the app review detail of `version_id`, sending only the provided
     /// attributes, and returns it.
@@ -770,6 +778,29 @@ impl AppStoreVersions {
                     demo_account_password,
                     is_demo_account_required,
                 ),
+            )
+            .await
+    }
+
+    /// Applies `update` to the version localization identified by `id`. Next to
+    /// setting an attribute, as [`Self::update_localization`] does, it can empty
+    /// one (a support or marketing URL): a
+    /// [`crate::AttributeChange::Clear`] is sent as `null`, and an attribute
+    /// without a change is not sent.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403,
+    /// [`StackError::Http`] on any other non-2xx response, or
+    /// [`StackError::Network`] on transport failure.
+    pub async fn change_localization(
+        &self,
+        id: String,
+        update: AppStoreLocalizationUpdate,
+    ) -> Result<(), StackError> {
+        self.audit
+            .run(
+                "app_store_versions.change_localization",
+                self.inner.change_localization(id, update),
             )
             .await
     }

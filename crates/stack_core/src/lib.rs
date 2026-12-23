@@ -74,6 +74,9 @@ pub use auth::apple_session::flow::{
     AppleCodeDelivery, AppleCodeMethod, AppleSignInStep, AppleTrustedPhone,
 };
 pub use auth::apple_session::session::AppleTeam;
+pub use domain::localization_updates::{
+    AppInfoLocalizationPrivacyUpdate, AppStoreLocalizationUpdate, AttributeChange,
+};
 pub use domain::server_notifications::{
     AppServerNotificationUrls, AppServerNotificationUrlsUpdate, ServerNotificationFieldChange,
 };
