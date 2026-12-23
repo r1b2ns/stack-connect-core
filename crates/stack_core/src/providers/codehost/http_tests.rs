@@ -116,6 +116,35 @@ async fn a_write_only_follows_a_redirect_that_keeps_it() {
 }
 
 #[tokio::test]
+async fn a_body_goes_as_the_media_type_asked_for() {
+    let server = MockServer::start().await;
+    answers(&server, "PATCH", "/item", ResponseTemplate::new(200)).await;
+    let http = client(&server.uri(), None);
+    let body = json!([{ "op": "add" }]);
+    http.send_unchecked(Method::PATCH, url(&http, "/item"), Some(&body))
+        .await
+        .unwrap();
+    http.send_unchecked_as(
+        Method::PATCH,
+        url(&http, "/item"),
+        Some(&body),
+        "application/json-patch+json",
+    )
+    .await
+    .unwrap();
+
+    let requests = server.received_requests().await.unwrap();
+    let types: Vec<Vec<_>> = requests
+        .iter()
+        .map(|request| request.headers.get_all("content-type").iter().collect())
+        .collect();
+    assert_eq!(
+        types,
+        [["application/json"], ["application/json-patch+json"]]
+    );
+}
+
+#[tokio::test]
 async fn a_loop_of_redirects_ends() {
     let server = MockServer::start().await;
     answers(&server, "GET", "/loop", redirect(302, "/loop")).await;

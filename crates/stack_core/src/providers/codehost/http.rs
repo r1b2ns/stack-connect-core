@@ -44,6 +44,9 @@ const MAX_HOST_MESSAGE_CHARS: usize = 300;
 /// GitHub refuses a request without one.
 const USER_AGENT: &str = concat!("stack-core/", env!("CARGO_PKG_VERSION"));
 
+/// What a body is sent as.
+const JSON: &str = "application/json";
+
 /// What stays as is in one path segment. `/` is encoded, so a branch or a tag
 /// with a slash is one segment.
 const SEGMENT: &AsciiSet = &CONTROLS
@@ -362,7 +365,21 @@ impl CodeHostHttp {
         url: Url,
         body: Option<&Value>,
     ) -> Result<Answer> {
-        self.exchange(method, url, body, &[]).await
+        self.send_unchecked_as(method, url, body, JSON).await
+    }
+
+    /// [`Self::send_unchecked`] with `body` sent as `media_type`, another kind
+    /// of JSON (`application/json-patch+json`).
+    pub(crate) async fn send_unchecked_as(
+        &self,
+        method: Method,
+        url: Url,
+        body: Option<&Value>,
+        media_type: &'static str,
+    ) -> Result<Answer> {
+        let media_type = body.map(|_| (CONTENT_TYPE, media_type));
+        self.exchange(method, url, body, media_type.as_slice())
+            .await
     }
 
     /// `answer` when it is a 2xx, else what a write's refusal means.
@@ -454,9 +471,10 @@ impl CodeHostHttp {
                 .request(method.clone(), url.clone(), extra.clone())
                 .header(ACCEPT_ENCODING, "gzip");
             if let Some(body) = body {
-                request = request
-                    .header(CONTENT_TYPE, "application/json")
-                    .body(body.to_string());
+                if !extra.contains_key(CONTENT_TYPE) {
+                    request = request.header(CONTENT_TYPE, JSON);
+                }
+                request = request.body(body.to_string());
             }
             let answer = self.send(request, BodyLimit::Whole(MAX_BODY_BYTES)).await?;
             let follows = match answer.status.as_u16() {
@@ -518,7 +536,8 @@ impl CodeHostHttp {
         url.origin() == self.base.origin()
     }
 
-    fn check(&self, answer: Answer) -> Result<Answer> {
+    /// `answer` when it is a 2xx, else what its status means.
+    pub(crate) fn check(&self, answer: Answer) -> Result<Answer> {
         match status_error(&answer, self.now_ms()) {
             Some(error) => Err(error),
             None => Ok(answer),

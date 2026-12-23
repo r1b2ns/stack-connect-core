@@ -11,7 +11,8 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::adapter::{
-    excerpt, is_zero, lossy, next_cursor, page_number, page_url, FULL_PAGE, MAX_COMMENT_CHARS,
+    commit_message, excerpt, is_zero, lossy, next_cursor, page_number, page_url, FULL_PAGE,
+    MAX_COMMENT_CHARS,
 };
 use super::error::Result;
 use super::http::{segment, Answer, CodeHostHttp, Refusals};

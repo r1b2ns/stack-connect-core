@@ -10,15 +10,15 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::pull_requests::{DiscussionWire, NoteWire};
-use super::GitLab;
+use super::{commit_message, GitLab};
 use crate::logging::{self, target};
 use crate::providers::codehost::error::{CodeHostError, Result};
 use crate::providers::codehost::http::{segment, Answer, Refusals};
 use crate::providers::codehost::model::non_blank;
 use crate::providers::codehost::model::pull_requests::{
-    code_merge_method_takes_message, CodeMergeMethod, CodeMergeOptions, CodePullRequestDetail,
-    CodeReviewComment, CodeReviewLinePosition, CodeReviewLineSide, CodeReviewSubmission,
-    CodeReviewSubmissionVerdict, CodeReviewThread,
+    CodeMergeMethod, CodeMergeOptions, CodePullRequestDetail, CodeReviewComment,
+    CodeReviewLinePosition, CodeReviewLineSide, CodeReviewSubmission, CodeReviewSubmissionVerdict,
+    CodeReviewThread,
 };
 use crate::providers::codehost::model::repository::CodeHostRepository;
 
@@ -239,19 +239,6 @@ impl GitLab {
             .await?;
         Ok(())
     }
-}
-
-/// The title and the message as the one text GitLab takes. A message without
-/// a title is all of it: GitLab has no title of its own to add.
-fn commit_message(options: &CodeMergeOptions) -> Option<String> {
-    if !code_merge_method_takes_message(options.method) {
-        return None;
-    }
-    let parts: Vec<String> = [&options.title, &options.commit_message]
-        .into_iter()
-        .filter_map(|part| non_blank(part.as_deref()))
-        .collect();
-    (!parts.is_empty()).then(|| parts.join("\n\n"))
 }
 
 fn request_path(pull_request: &CodePullRequestDetail, suffix: &str) -> String {

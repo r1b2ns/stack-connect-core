@@ -5,7 +5,8 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::http::{segments, Answer};
-use super::model;
+use super::model::pull_requests::{code_merge_method_takes_message, CodeMergeOptions};
+use super::model::{self, non_blank};
 
 /// The largest page GitHub and GitLab give.
 pub(crate) const FULL_PAGE: &str = "100";
@@ -54,4 +55,18 @@ pub(crate) fn excerpt(body: Option<&str>, max: usize) -> String {
 /// No commit: what a push says came before a new branch.
 pub(crate) fn is_zero(sha: &str) -> bool {
     sha.bytes().all(|byte| byte == b'0')
+}
+
+/// The title and the message of a merge as the one text GitLab and Azure
+/// DevOps take. A message without a title is all of it: they have no title of
+/// their own to add.
+pub(crate) fn commit_message(options: &CodeMergeOptions) -> Option<String> {
+    if !code_merge_method_takes_message(options.method) {
+        return None;
+    }
+    let parts: Vec<String> = [&options.title, &options.commit_message]
+        .into_iter()
+        .filter_map(|part| non_blank(part.as_deref()))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
 }
