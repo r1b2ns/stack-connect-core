@@ -81,6 +81,9 @@ pub(crate) mod target {
     pub(crate) const FIREBASE: &str = "firebase";
     /// Google Cloud Pub/Sub: topics and subscriptions.
     pub(crate) const PUBSUB: &str = "pubsub";
+    /// Code hosts (GitHub). Never a URL, a body or a host's message: they
+    /// name private repositories.
+    pub(crate) const CODE_HOST: &str = "codehost";
 }
 
 /// The installed host sink. Read on every emitted line; written only by

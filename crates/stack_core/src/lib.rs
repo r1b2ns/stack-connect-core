@@ -104,14 +104,25 @@ pub use export_file::{
     ExportFileError, ScexportFile,
 };
 pub use facade::{
-    available_services, connect, connect_firebase, connect_firebase_with_access_token,
-    connect_google_pubsub, connect_with_access_token, connect_with_apple_session,
-    credential_schema, make_sync_service, set_core_logger,
+    available_services, connect, connect_code_host, connect_firebase,
+    connect_firebase_with_access_token, connect_google_pubsub, connect_with_access_token,
+    connect_with_apple_session, credential_schema, make_sync_service, set_core_logger,
 };
 pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::codehost::areas::repositories::CodeHostRepositories;
+pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
+pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, CodeHostKind};
+pub use providers::codehost::model::repository::{
+    code_repository_id, code_repository_ids_match, code_repository_namespace, CodeContributor,
+    CodeDiscoveredRepository, CodeDiscoveredRepositoryPage, CodeForkDestination,
+    CodeForkDestinationKind, CodeForkReadiness, CodeForkRequest, CodeHostRepository,
+    CodeHostWriteAccess, CodeRepositoryExtras, CodeRepositorySearchSort, CodeRepositoryVisibility,
+};
+pub use providers::codehost::model::CodeHostUser;
+pub use providers::codehost::provider::CodeHostProvider;
 pub use providers::firebase::analytics::{
     AnalyticsActiveUsersDay, AnalyticsActiveUsersInfo, AnalyticsCohortInfo, AnalyticsDashboardInfo,
     AnalyticsKeyMetricsInfo, AnalyticsRankedInfo, AnalyticsRealtimeInfo, AnalyticsSummaryInfo,

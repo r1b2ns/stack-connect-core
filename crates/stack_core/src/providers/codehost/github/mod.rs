@@ -1,0 +1,91 @@
+//! GitHub: REST v3, and GraphQL for the one thing REST does not say. Works on
+//! github.com and on GitHub Enterprise Server.
+
+use std::sync::Arc;
+
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
+use reqwest::Url;
+
+use super::error::Result;
+use super::http::{segments, Answer, CodeHostHttp};
+use super::kind::CodeHostKind;
+use super::model::repository::CodeHostRepository;
+use crate::error::StackError;
+use crate::ports::DebugLogger;
+
+mod repositories;
+
+/// The REST API of github.com.
+pub(crate) const DEFAULT_BASE_URL: &str = "https://api.github.com";
+const ACCEPT_JSON: &str = "application/vnd.github+json";
+const API_VERSION: &str = "2022-11-28";
+
+/// The largest page GitHub gives.
+const FULL_PAGE: &str = "100";
+
+/// The GitHub adapter. Implements every area of [`super::areas`].
+pub(crate) struct GitHub {
+    http: CodeHostHttp,
+}
+
+impl GitHub {
+    /// A client of the REST API at `base` authorized by `token`.
+    ///
+    /// # Errors
+    /// [`StackError::InvalidCredentials`] for a token that cannot be a header
+    /// value, [`StackError::Network`] when the HTTP client cannot be built.
+    pub(crate) fn new(
+        token: &str,
+        base: Url,
+        debug_logger: Option<Arc<dyn DebugLogger>>,
+    ) -> std::result::Result<Self, StackError> {
+        let mut authorization =
+            HeaderValue::from_str(&format!("Bearer {token}")).map_err(|_| {
+                StackError::invalid_credentials("the token has characters a token cannot have")
+            })?;
+        authorization.set_sensitive(true);
+        let headers = HeaderMap::from_iter([
+            (AUTHORIZATION, authorization),
+            (ACCEPT, HeaderValue::from_static(ACCEPT_JSON)),
+            (
+                HeaderName::from_static("x-github-api-version"),
+                HeaderValue::from_static(API_VERSION),
+            ),
+        ]);
+        Ok(Self {
+            http: CodeHostHttp::new(CodeHostKind::GitHub, base, headers, debug_logger)?,
+        })
+    }
+
+    /// `/repos/{owner}/{name}{path}`.
+    fn repository_url(
+        &self,
+        repository: &CodeHostRepository,
+        path: &str,
+        query: &[(&str, &str)],
+    ) -> Result<Url> {
+        let full_path = segments(&repository.full_path);
+        self.http.url(&format!("/repos/{full_path}{path}"), query)
+    }
+}
+
+/// The page number a cursor stands for: 1 without one.
+fn page_number(cursor: Option<&str>) -> u32 {
+    cursor
+        .and_then(|cursor| cursor.parse().ok())
+        .unwrap_or(1)
+        .max(1)
+}
+
+/// The cursor of the page after `page`, when `answer` links to one.
+fn next_cursor(answer: &Answer, page: u32) -> Option<String> {
+    answer
+        .has_next_page()
+        .then(|| page.saturating_add(1).to_string())
+}
+
+#[cfg(test)]
+pub(super) mod test_support;
+
+#[cfg(test)]
+mod tests;

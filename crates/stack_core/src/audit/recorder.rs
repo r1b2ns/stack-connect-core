@@ -6,15 +6,15 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{HeaderMap, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE};
+use reqwest::header::{HeaderMap, AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, LOCATION};
 
 use super::credential::credential_of;
-use super::scope::{self, AuditTarget};
+use super::scope::{self, AuditTarget, Redaction};
 use super::types::{
     NetworkAuditBodyState, NetworkAuditCredentialKind, NetworkAuditEntry, NetworkAuditHeader,
     NetworkAuditProvider,
 };
-use crate::logging::redact::{redact_bearer, redact_google_body};
+use crate::logging::redact::{redact_bearer, redact_code_host, redact_google_body, redact_query};
 use crate::logging::{self, target};
 
 /// At most this many bytes of a body go into an entry; the rest is cut
@@ -333,8 +333,10 @@ fn emit(
         response_size_bytes,
         error,
     };
-    if recorder.target.redacts {
-        redact_credentials(&mut entry);
+    match recorder.target.redaction {
+        Redaction::None => {}
+        Redaction::Google => redact_google_credentials(&mut entry),
+        Redaction::CodeHost => redact_code_host_credentials(&mut entry),
     }
     let sink = recorder.target.sink;
     if catch_unwind(AssertUnwindSafe(|| sink.record(entry))).is_err() {
@@ -347,7 +349,7 @@ fn emit(
 
 /// Masks the credentials of a Google exchange in place. Sizes and hints keep
 /// describing what went on the wire.
-fn redact_credentials(entry: &mut NetworkAuditEntry) {
+fn redact_google_credentials(entry: &mut NetworkAuditEntry) {
     for header in &mut entry.request_headers {
         if header.name.eq_ignore_ascii_case(AUTHORIZATION.as_str()) {
             header.value = redact_bearer(&header.value);
@@ -358,6 +360,43 @@ fn redact_credentials(entry: &mut NetworkAuditEntry) {
         .flatten()
     {
         *body = redact_google_body(body);
+    }
+}
+
+/// Header names whose value is a code host's credential.
+const CODE_HOST_CREDENTIAL_HEADERS: [&str; 2] = ["authorization", "private-token"];
+
+/// Masks the credentials of a code host exchange in place.
+fn redact_code_host_credentials(entry: &mut NetworkAuditEntry) {
+    let mut authenticated = false;
+    for header in &mut entry.request_headers {
+        if CODE_HOST_CREDENTIAL_HEADERS
+            .iter()
+            .any(|name| header.name.eq_ignore_ascii_case(name))
+        {
+            authenticated = true;
+            header.value = match header.value.split_once(' ') {
+                Some((scheme, _)) => format!("{scheme} [redacted]"),
+                None => "[redacted]".to_string(),
+            };
+        }
+    }
+    // The core only sends an unauthenticated request to a signed URL.
+    entry.url = if authenticated {
+        redact_code_host(&entry.url)
+    } else {
+        redact_query(&entry.url)
+    };
+    for header in &mut entry.response_headers {
+        if header.name.eq_ignore_ascii_case(LOCATION.as_str()) {
+            header.value = redact_query(&header.value);
+        }
+    }
+    for body in [&mut entry.request_body, &mut entry.response_body]
+        .into_iter()
+        .flatten()
+    {
+        *body = redact_code_host(body);
     }
 }
 

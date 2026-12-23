@@ -1,0 +1,165 @@
+//! Test-only: a GitHub served by wiremock, answering from routes.
+//!
+//! The first route that matches answers; anything else is a 404 without a
+//! body.
+
+use wiremock::{Mock, MockServer, Request, ResponseTemplate};
+
+use super::GitHub;
+use crate::providers::codehost::model::repository::testing;
+use crate::providers::codehost::model::repository::CodeHostRepository;
+
+pub(crate) const TOKEN: &str = "ghp_test_token";
+
+pub(crate) struct Host {
+    server: MockServer,
+}
+
+impl Host {
+    pub(crate) async fn start() -> Self {
+        Self {
+            server: MockServer::start().await,
+        }
+    }
+
+    pub(crate) fn uri(&self) -> String {
+        self.server.uri()
+    }
+
+    /// The client of this server, which never waits between two looks.
+    pub(crate) fn github(&self) -> GitHub {
+        self.github_at("")
+    }
+
+    /// [`Self::github`] with its API under `path`.
+    pub(crate) fn github_at(&self, path: &str) -> GitHub {
+        let base = format!("{}{path}", self.uri()).parse().unwrap();
+
+        GitHub::new(TOKEN, base, None).unwrap()
+    }
+
+    pub(crate) fn get(&self, path: &str) -> Route<'_> {
+        self.route("GET", path)
+    }
+
+    pub(crate) fn post(&self, path: &str) -> Route<'_> {
+        self.route("POST", path)
+    }
+
+    pub(crate) fn put(&self, path: &str) -> Route<'_> {
+        self.route("PUT", path)
+    }
+
+    pub(crate) fn delete(&self, path: &str) -> Route<'_> {
+        self.route("DELETE", path)
+    }
+
+    fn route(&self, method: &'static str, path: &str) -> Route<'_> {
+        Route {
+            server: &self.server,
+            method,
+            path: path.to_string(),
+            query: Vec::new(),
+            answer: ResponseTemplate::new(200),
+        }
+    }
+
+    /// Every request, in order.
+    pub(crate) async fn all_requests(&self) -> Vec<Request> {
+        self.server.received_requests().await.unwrap()
+    }
+
+    /// The requests to `path`, as sent (encoded), in order.
+    pub(crate) async fn requests(&self, path: &str) -> Vec<Request> {
+        let mut requests = self.all_requests().await;
+        requests.retain(|request| request.url.path() == path);
+        requests
+    }
+
+    /// `METHOD path` of every request, in order.
+    pub(crate) async fn calls(&self) -> Vec<String> {
+        self.all_requests()
+            .await
+            .iter()
+            .map(|request| format!("{} {}", request.method, request.url.path()))
+            .collect()
+    }
+}
+
+#[must_use = "a route answers once `body` or `mount` is awaited"]
+pub(crate) struct Route<'a> {
+    server: &'a MockServer,
+    method: &'static str,
+    path: String,
+    query: Vec<(String, String)>,
+    answer: ResponseTemplate,
+}
+
+impl Route<'_> {
+    /// Only for a request with this query parameter.
+    pub(crate) fn query(mut self, name: &str, value: &str) -> Self {
+        self.query.push((name.into(), value.into()));
+        self
+    }
+
+    pub(crate) fn status(mut self, status: u16) -> Self {
+        self.answer = ResponseTemplate::new(status);
+        self
+    }
+
+    /// After [`Self::status`].
+    pub(crate) fn header(mut self, name: &'static str, value: &str) -> Self {
+        self.answer = self.answer.insert_header(name, value);
+        self
+    }
+
+    /// There is a next page. After [`Self::status`].
+    pub(crate) fn has_next(self) -> Self {
+        let next = format!("<{}/next?page=9>; rel=\"next\"", self.server.uri());
+        self.header("link", &next)
+    }
+
+    pub(crate) async fn body(mut self, body: &str) {
+        self.answer = self.answer.set_body_string(body);
+        self.mount().await;
+    }
+
+    /// Answers without a body.
+    pub(crate) async fn mount(self) {
+        let Self {
+            method,
+            path,
+            query: wanted,
+            ..
+        } = self;
+        Mock::given(move |request: &Request| {
+            request.method.as_str() == method
+                && request.url.path() == path
+                && wanted
+                    .iter()
+                    .all(|(name, value)| query(request, name).as_ref() == Some(value))
+        })
+        .respond_with(self.answer)
+        .mount(self.server)
+        .await;
+    }
+}
+
+/// The query parameter `name` of `request`, decoded.
+pub(crate) fn query(request: &Request, name: &str) -> Option<String> {
+    request
+        .url
+        .query_pairs()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.into_owned())
+}
+
+/// The JSON `request` carried.
+pub(crate) fn body(request: &Request) -> serde_json::Value {
+    serde_json::from_slice(&request.body).unwrap()
+}
+
+/// `octocat/hello`, on `main`, with its pages at `https://example.com`.
+pub(crate) fn repository() -> CodeHostRepository {
+    testing::repository("octocat/hello")
+}

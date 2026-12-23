@@ -14,15 +14,24 @@ use std::sync::{Arc, OnceLock};
 use super::types::{NetworkAuditCredentialKind, NetworkAuditProvider};
 use crate::ports::NetworkAuditSink;
 
+/// Which credentials are masked in an entry before the sink sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Redaction {
+    /// None: the raw exchange (the providers that came first document it).
+    None,
+    /// Google's: see [`AuditTarget::redacting_credentials`].
+    Google,
+    /// A code host's: see [`AuditTarget::redacting_code_host_credentials`].
+    CodeHost,
+}
+
 /// Where entries go for one connected account (or one Apple ID sign-in).
 #[derive(Clone)]
 pub(crate) struct AuditTarget {
     pub(super) sink: Arc<dyn NetworkAuditSink>,
     pub(super) account_id: Option<String>,
     pub(super) provider: NetworkAuditProvider,
-    /// Whether credentials are masked before the sink sees an entry (see
-    /// [`Self::redacting_credentials`]).
-    pub(super) redacts: bool,
+    pub(super) redaction: Redaction,
 }
 
 impl AuditTarget {
@@ -37,7 +46,7 @@ impl AuditTarget {
             sink: sink?,
             account_id: account_id.map(str::to_string),
             provider,
-            redacts: false,
+            redaction: Redaction::None,
         })
     }
 
@@ -47,7 +56,17 @@ impl AuditTarget {
     /// providers that came before keep their documented raw entries.
     pub(crate) fn redacting_credentials(self) -> Self {
         Self {
-            redacts: true,
+            redaction: Redaction::Google,
+            ..self
+        }
+    }
+
+    /// Masks the credentials of a code host in the entries: the authorization
+    /// headers, a webhook's secret, `token` query parameters and the query of
+    /// a signed URL (requested, or named by a `Location` header).
+    pub(crate) fn redacting_code_host_credentials(self) -> Self {
+        Self {
+            redaction: Redaction::CodeHost,
             ..self
         }
     }

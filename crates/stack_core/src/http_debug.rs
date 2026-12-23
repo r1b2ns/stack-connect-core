@@ -14,11 +14,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::audit::recorder::{Body, Exchange, StreamAudit};
+use crate::auth::apple_session::transport::inflate_by_encoding;
 use crate::error::StackError;
 use crate::logging::http::{
-    millis, request_id, summarize_error_body, transport_failure, RequestInfo,
+    is_offline, millis, request_id, summarize_error_body, transport_failure,
+    transport_failure_kind, RequestInfo,
 };
-use crate::logging::redact::{redact_bearer, redact_google_body};
+use crate::logging::redact::{redact_bearer, redact_code_host, redact_google_body};
 use crate::logging::{self, target, LogLevel};
 use crate::ports::DebugLogger;
 
@@ -398,6 +400,147 @@ pub(crate) async fn send_unbuffered(
     })
 }
 
+/// How much of a response body [`send_private`] keeps.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum BodyLimit {
+    /// The whole body; a longer one is a failure.
+    Whole(usize),
+}
+
+/// A finished exchange of [`send_private`].
+pub(crate) struct PrivateReply {
+    pub(crate) status: reqwest::StatusCode,
+    pub(crate) headers: reqwest::header::HeaderMap,
+    pub(crate) body: Vec<u8>,
+}
+
+/// Why an exchange of [`send_private`] did not complete.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TransportFailure {
+    /// There is no connection (see [`is_offline`]).
+    pub(crate) offline: bool,
+    /// Without the URL.
+    pub(crate) detail: String,
+}
+
+/// Sends `builder` for a host whose very URLs are private (they name
+/// repositories, branches and organizations): the host log line is `label`,
+/// the method, the status and the duration, with the request id of a failure,
+/// and never the URL, the body or the host's message. The opt-in `logger`
+/// still gets the whole request and response.
+///
+/// # Errors
+/// [`TransportFailure`] when sending or reading fails, and for a body over its
+/// limit.
+pub(crate) async fn send_private(
+    builder: reqwest::RequestBuilder,
+    logger: Option<&dyn DebugLogger>,
+    label: &'static str,
+    limit: BodyLimit,
+) -> Result<PrivateReply, TransportFailure> {
+    let (client, request) = builder.build_split();
+    let request = request.map_err(|err| TransportFailure {
+        offline: false,
+        detail: transport_failure(&err),
+    })?;
+    if let Some(logger) = logger {
+        logger.log(render_curl(&request));
+    }
+    let method = request.method().clone();
+    let mut audit = Exchange::begin(&request);
+    let started = Instant::now();
+    let failure = |audit: Exchange, err: reqwest::Error| {
+        let failure = TransportFailure {
+            offline: is_offline(&err),
+            detail: transport_failure(&err),
+        };
+        audit.fail(&failure.detail);
+        logging::error(target::HTTP, || {
+            format!(
+                "{label} {method} failed after {}: {}",
+                millis(started.elapsed()),
+                transport_failure_kind(&err)
+            )
+        });
+        failure
+    };
+
+    let mut response = match client.execute(request).await {
+        Ok(response) => response,
+        Err(err) => return Err(failure(audit, err)),
+    };
+    audit.response(&response);
+    let status = response.status();
+    let headers = response.headers().clone();
+    let mut body: Vec<u8> = Vec::new();
+    loop {
+        let chunk = match response.chunk().await {
+            Ok(Some(chunk)) => chunk,
+            Ok(None) => break,
+            Err(err) => return Err(failure(audit, err)),
+        };
+        body.extend_from_slice(&chunk);
+        match limit {
+            BodyLimit::Whole(max) if body.len() > max => return Err(too_large(audit, max)),
+            BodyLimit::Whole(_) => {}
+        }
+    }
+    let trace = match limit {
+        BodyLimit::Whole(max) => {
+            let encoding = headers
+                .get(reqwest::header::CONTENT_ENCODING)
+                .and_then(|value| value.to_str().ok())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            // A body without an encoding is kept as is, even when it looks
+            // compressed: it may be a file of the repository.
+            if !matches!(encoding.as_str(), "" | "identity") && !body.is_empty() {
+                body = match inflate_by_encoding(&encoding, &body, max) {
+                    Some(inflated) => inflated,
+                    None => return Err(too_large(audit, max)),
+                };
+            }
+            audit.finish(Body::Bytes(&body));
+            render_response(status, &String::from_utf8_lossy(&body))
+        }
+    };
+    if let Some(logger) = logger {
+        logger.log(trace);
+    }
+
+    let level = if status.is_server_error() {
+        LogLevel::Error
+    } else if status.is_client_error() {
+        LogLevel::Warn
+    } else {
+        LogLevel::Debug
+    };
+    logging::log(level, target::HTTP, || {
+        let id = request_id(&headers)
+            .filter(|_| level != LogLevel::Debug)
+            .map(|id| format!(" [{id}]"))
+            .unwrap_or_default();
+        format!(
+            "{label} {method} → {status} ({}){id}",
+            millis(started.elapsed())
+        )
+    });
+    Ok(PrivateReply {
+        status,
+        headers,
+        body,
+    })
+}
+
+fn too_large(audit: Exchange, max: usize) -> TransportFailure {
+    let detail = format!("the response is larger than {max} bytes, or cannot be decoded");
+    audit.fail(&detail);
+    TransportFailure {
+        offline: false,
+        detail,
+    }
+}
+
 /// [`transport_error`], also emitting the audit entry of the failed exchange
 /// (with reqwest's own error text, as [`StackError::Network`] carries it).
 fn audited_transport_error(
@@ -533,6 +676,25 @@ impl GoogleRedactingLogger {
 impl DebugLogger for GoogleRedactingLogger {
     fn log(&self, message: String) {
         self.inner.log(redact_google_body(&redact_bearer(&message)));
+    }
+}
+
+/// A [`DebugLogger`] decorator for the code host clients: before forwarding,
+/// it redacts the account's token, webhook secrets and signed URLs (see
+/// [`redact_code_host`]) and changes nothing else.
+pub(crate) struct CodeHostRedactingLogger {
+    inner: Arc<dyn DebugLogger>,
+}
+
+impl CodeHostRedactingLogger {
+    pub(crate) fn new(inner: Arc<dyn DebugLogger>) -> Self {
+        Self { inner }
+    }
+}
+
+impl DebugLogger for CodeHostRedactingLogger {
+    fn log(&self, message: String) {
+        self.inner.log(redact_code_host(&message));
     }
 }
 

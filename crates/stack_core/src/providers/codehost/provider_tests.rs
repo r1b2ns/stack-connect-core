@@ -1,0 +1,112 @@
+use std::collections::HashMap;
+
+use super::*;
+use crate::audit::testing::RecordingSink;
+use crate::audit::{NetworkAuditCredentialKind, NetworkAuditProvider};
+use crate::providers::codehost::github::test_support::{Host, TOKEN};
+
+struct Store(HashMap<&'static str, &'static str>);
+
+impl CredentialStore for Store {
+    fn secret(&self, account_id: String, key: String) -> Option<String> {
+        assert_eq!(account_id, "acct-1");
+        self.0.get(key.as_str()).map(ToString::to_string)
+    }
+
+    fn set_secret(&self, _account_id: String, _key: String, _value: String) {
+        panic!("a code host account is never written");
+    }
+
+    fn delete(&self, _account_id: String) {
+        panic!("a code host account is never deleted");
+    }
+}
+
+fn connected(
+    kind: CodeHostKind,
+    secrets: &[(&'static str, &'static str)],
+) -> Result<Arc<dyn CodeHostApi>, StackError> {
+    let store = Store(secrets.iter().copied().collect());
+    connect(kind, "acct-1", &store, None)
+}
+
+#[test]
+fn an_account_needs_a_token() {
+    assert!(connected(CodeHostKind::GitHub, &[("token", " ghp_x \n")]).is_ok());
+    for secrets in [&[][..], &[("token", "  ")]] {
+        assert!(matches!(
+            connected(CodeHostKind::GitHub, secrets),
+            Err(StackError::InvalidCredentials { .. })
+        ));
+    }
+}
+
+#[test]
+fn an_enterprise_server_is_https_and_nothing_else() {
+    for (address, expected) in [
+        ("https://github.example.com/api/v3", true),
+        ("https://github.example.com:8443/api/v3/", true),
+        // Blank is github.com.
+        ("  ", true),
+        ("http://github.example.com/api/v3", false),
+        ("https://user:pass@github.example.com", false),
+        ("https://github.example.com/?x=1", false),
+        ("https://github.example.com/#x", false),
+        ("github.example.com", false),
+    ] {
+        let secrets = [("token", "ghp_x"), ("baseUrl", address)];
+        let result = connected(CodeHostKind::GitHub, &secrets);
+        assert_eq!(result.is_ok(), expected, "{address}");
+        if let Err(error) = result {
+            // What was typed may hold a password.
+            assert!(!error.to_string().contains("example.com"), "{error}");
+        }
+    }
+}
+
+#[test]
+fn the_other_hosts_are_not_connected_yet() {
+    for kind in [CodeHostKind::GitLab, CodeHostKind::AzureDevOps] {
+        let result = connected(kind, &[("token", "x")]);
+        assert!(matches!(result, Err(StackError::Unsupported { .. })));
+    }
+}
+
+#[test]
+fn a_provider_says_what_its_host_has() {
+    let api = connected(CodeHostKind::GitHub, &[("token", "x")]).unwrap();
+    let provider = CodeHostProvider::new(CodeHostKind::GitHub, api, None);
+    assert_eq!(provider.host(), CodeHostKind::GitHub);
+    assert!(provider.supports(CodeHostCapability::Starring));
+    for capability in provider.capabilities() {
+        assert!(provider.supports(capability));
+    }
+}
+
+/// `host`'s provider, audited into `sink`.
+fn audited(host: &Host, sink: &Arc<RecordingSink>) -> Arc<CodeHostProvider> {
+    let target = sink
+        .target(Some("acct-1"), NetworkAuditProvider::Other)
+        .redacting_code_host_credentials();
+    CodeHostProvider::new(CodeHostKind::GitHub, Arc::new(host.github()), Some(target))
+}
+
+#[tokio::test]
+async fn an_audited_call_names_itself_and_hides_the_token() {
+    let host = Host::start().await;
+    host.get("/user").body(r#"{"login":"octocat"}"#).await;
+    let sink = RecordingSink::new(true);
+    let user = audited(&host, &sink).current_user().await.unwrap();
+    assert_eq!(user.login, "octocat");
+    let entries = sink.entries();
+    assert_eq!(entries.len(), 1);
+    let entry = &entries[0];
+    assert_eq!(entry.operation, "code_host.current_user");
+    assert_eq!(entry.provider, NetworkAuditProvider::Other);
+    assert_eq!(entry.account_id.as_deref(), Some("acct-1"));
+    assert_eq!(
+        entry.credential_kind,
+        NetworkAuditCredentialKind::GoogleAccessToken
+    );
+    assert!(!format!("{entry:?}").contains(TOKEN));
+}

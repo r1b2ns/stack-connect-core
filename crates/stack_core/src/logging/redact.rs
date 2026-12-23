@@ -102,22 +102,121 @@ pub(crate) fn redact_google_body(text: &str) -> String {
     redact_query_tokens(&text)
 }
 
-/// The value of a `?token=` / `&token=` query parameter → `[redacted]`.
-/// `pageToken` and other names are left alone.
-fn redact_query_tokens(text: &str) -> String {
-    const NAME: &str = "token=";
+/// What is secret in what the code host clients exchange: the authentication
+/// headers, the secret of a webhook, and the token GitLab and Azure DevOps
+/// send along with one (lowercase JSON keys or header names).
+const CODE_HOST_SECRET_KEYS: [&str; 5] = [
+    "private-token",
+    "authorization",
+    "secret",
+    "token",
+    "basicauthpassword",
+];
+
+/// The query parameters that sign a URL (a CI log's download link).
+const SIGNATURE_PARAMETERS: [&str; 6] = [
+    "sig=",
+    "signature=",
+    "x-amz-signature=",
+    "x-amz-credential=",
+    "x-amz-security-token=",
+    "x-goog-signature=",
+];
+
+/// Masks the secrets of a code host request or response (a header line, a
+/// JSON body, a rendered cURL) and nothing else: the `Authorization` and
+/// `PRIVATE-TOKEN` headers, a webhook's secret, `token` query parameters (a
+/// private file's `download_url`) and the signature of a signed URL.
+pub(crate) fn redact_code_host(text: &str) -> String {
+    let text = redact_authorization(text);
+    let text = redact_values(&text, &CODE_HOST_SECRET_KEYS, |bytes, start| {
+        // Prose such as "token: expired" stays: only a quoted value or a
+        // header's (the text before it is a header name in a `-H '…'`).
+        start > 0 && matches!(bytes[start - 1], b'"' | b'\'')
+    });
+    let text = redact_private_token(&text);
+    let text = redact_query_values(&text, &SIGNATURE_PARAMETERS);
+    redact_query_tokens(&text)
+}
+
+/// `Bearer <token>` and `Basic <credentials>` → the scheme and `[redacted]`.
+fn redact_authorization(text: &str) -> String {
+    redact_after(&redact_bearer(text), "authorization: basic ", is_token_byte)
+}
+
+/// The value of a `PRIVATE-TOKEN: …` header line.
+fn redact_private_token(text: &str) -> String {
+    redact_after(text, "private-token: ", |b| {
+        !b.is_ascii_whitespace() && b != b'\''
+    })
+}
+
+/// Everything after `marker` (lowercase, matched case-insensitively) that
+/// `is_value` accepts → `[redacted]`.
+fn redact_after(text: &str, marker: &str, is_value: impl Fn(u8) -> bool) -> String {
     let lower = text.to_ascii_lowercase();
     let bytes = text.as_bytes();
     let mut out = String::with_capacity(text.len());
     let mut copied = 0;
-    for (found, _) in lower.match_indices(NAME) {
+    for (found, _) in lower.match_indices(marker) {
+        let start = found + marker.len();
+        if start < copied {
+            continue;
+        }
+        let mut end = start;
+        while end < bytes.len() && is_value(bytes[end]) {
+            end += 1;
+        }
+        // A cut inside a character cannot happen for ASCII-only values; keep
+        // the text rather than panic for anything else.
+        if end > start && text.is_char_boundary(end) {
+            out.push_str(&text[copied..start]);
+            out.push_str(REDACTED);
+            copied = end;
+        }
+    }
+    out.push_str(&text[copied..]);
+    out
+}
+
+/// `url` without its query, for a signed URL: every parameter may be part of
+/// the signature.
+pub(crate) fn redact_query(url: &str) -> String {
+    match url.split_once('?') {
+        Some((resource, _)) => format!("{resource}?{REDACTED}"),
+        None => url.to_string(),
+    }
+}
+
+/// The value of a `?token=` / `&token=` query parameter → `[redacted]`.
+/// `pageToken` and other names are left alone.
+fn redact_query_tokens(text: &str) -> String {
+    redact_query_values(text, &["token="])
+}
+
+/// The value of each of the query parameters `names` (lowercase, with their
+/// `=`) → `[redacted]`.
+fn redact_query_values(text: &str, names: &[&str]) -> String {
+    let mut text = text.to_string();
+    for name in names {
+        text = redact_query_value(&text, name);
+    }
+    text
+}
+
+fn redact_query_value(text: &str, name: &str) -> String {
+    let lower = text.to_ascii_lowercase();
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut copied = 0;
+    for (found, _) in lower.match_indices(name) {
         let starts_parameter = found
             .checked_sub(1)
             .is_some_and(|before| matches!(bytes[before], b'?' | b'&'));
         if !starts_parameter {
             continue;
         }
-        let start = found + NAME.len();
+        let start = found + name.len();
         let end = bytes[start..]
             .iter()
             .position(|b| {
@@ -551,6 +650,54 @@ mod tests {
     use super::*;
 
     const JWT: &str = "eyJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJ4In0.c2lnbmF0dXJl";
+
+    #[test]
+    fn code_host_credentials_are_masked_and_the_rest_kept() {
+        for (text, expected) in [
+            (
+                "-H 'authorization: Bearer ghp_example'",
+                "-H 'authorization: Bearer [redacted]'",
+            ),
+            (
+                "-H 'authorization: Basic OmFiYw=='",
+                "-H 'authorization: Basic [redacted]'",
+            ),
+            (
+                "-H 'PRIVATE-TOKEN: glpat-example'",
+                "-H 'PRIVATE-TOKEN: [redacted]'",
+            ),
+            (
+                r#"{"config": {"secret": "hush", "url": "https://hooks.example.com"}}"#,
+                r#"{"config": {"secret": "[redacted]", "url": "https://hooks.example.com"}}"#,
+            ),
+            (
+                r#"{"download_url":"https://raw.example.com/a.txt?token=ABC"}"#,
+                r#"{"download_url":"https://raw.example.com/a.txt?token=[redacted]"}"#,
+            ),
+            (
+                "https://logs.example.com/1.txt?sv=2&sig=abc%2B&se=9",
+                "https://logs.example.com/1.txt?sv=2&sig=[redacted]&se=9",
+            ),
+            (
+                r#"{"message":"the token: expired, basic plan"}"#,
+                r#"{"message":"the token: expired, basic plan"}"#,
+            ),
+        ] {
+            assert_eq!(redact_code_host(text), expected);
+        }
+    }
+
+    #[test]
+    fn a_signed_url_loses_its_whole_query() {
+        assert_eq!(
+            redact_query("https://logs.example.com/1.txt?a=1&b=2"),
+            "https://logs.example.com/1.txt?[redacted]"
+        );
+        assert_eq!(
+            redact_query("https://logs.example.com/1"),
+            "https://logs.example.com/1"
+        );
+    }
 
     #[test]
     fn google_bodies_lose_their_secrets_and_nothing_else() {

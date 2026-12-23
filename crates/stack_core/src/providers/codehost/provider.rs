@@ -1,0 +1,131 @@
+//! The connected code host account.
+
+use std::sync::Arc;
+
+use reqwest::Url;
+
+use super::areas::repositories::CodeHostRepositories;
+use super::areas::CodeHostApi;
+use super::error::CodeHostError;
+use super::github::{GitHub, DEFAULT_BASE_URL};
+use super::kind::{CodeHostCapability, CodeHostKind};
+use super::model::CodeHostUser;
+use crate::audit::{AuditBinding, AuditTarget};
+use crate::error::StackError;
+use crate::ports::{CredentialStore, DebugLogger};
+
+/// The credential keys the host's store answers, per account.
+const TOKEN_KEY: &str = "token";
+const BASE_URL_KEY: &str = "baseUrl";
+
+/// The adapter of `kind` for the account `account_id`.
+///
+/// # Errors
+/// See [`crate::connect_code_host`].
+pub(crate) fn connect(
+    kind: CodeHostKind,
+    account_id: &str,
+    store: &dyn CredentialStore,
+    debug_logger: Option<Arc<dyn DebugLogger>>,
+) -> Result<Arc<dyn CodeHostApi>, StackError> {
+    let secret = |key: &str| {
+        store
+            .secret(account_id.to_string(), key.to_string())
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    };
+    let invalid =
+        |key: &str| StackError::invalid_credentials(format!("`{key}` is missing or not valid"));
+    match kind {
+        CodeHostKind::GitHub => {
+            let token = secret(TOKEN_KEY).ok_or_else(|| invalid(TOKEN_KEY))?;
+            let base = secret(BASE_URL_KEY);
+            let base = api_root(base.as_deref().unwrap_or(DEFAULT_BASE_URL))
+                .ok_or_else(|| invalid(BASE_URL_KEY))?;
+            Ok(Arc::new(GitHub::new(&token, base, debug_logger)?))
+        }
+        CodeHostKind::GitLab | CodeHostKind::AzureDevOps => Err(StackError::unsupported(
+            "this code host cannot be connected yet",
+        )),
+    }
+}
+
+/// `address` as the root of an API: https, without credentials, a query or a
+/// fragment. The token goes with every request to it.
+fn api_root(address: &str) -> Option<Url> {
+    let url = Url::parse(address).ok()?;
+    let is_root = url.scheme() == "https"
+        && url.host_str().is_some_and(|host| !host.is_empty())
+        && url.username().is_empty()
+        && url.password().is_none()
+        && url.query().is_none()
+        && url.fragment().is_none();
+    is_root.then_some(url)
+}
+
+/// A connected GitHub, GitLab or Azure DevOps account, built by
+/// [`crate::connect_code_host`]. Its handles share one HTTP client and what
+/// was polled: keep the provider rather than reconnecting per call.
+///
+/// Separate from [`crate::Provider`], like [`crate::FirebaseProvider`]: a code
+/// host has none of the store capabilities.
+#[derive(uniffi::Object)]
+pub struct CodeHostProvider {
+    host: CodeHostKind,
+    api: Arc<dyn CodeHostApi>,
+    audit: AuditBinding,
+}
+
+impl CodeHostProvider {
+    pub(crate) fn new(
+        host: CodeHostKind,
+        api: Arc<dyn CodeHostApi>,
+        audit: Option<AuditTarget>,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            host,
+            api,
+            audit: AuditBinding::new(audit),
+        })
+    }
+
+    fn audit(&self) -> AuditBinding {
+        AuditBinding::new(self.audit.target().cloned())
+    }
+}
+
+#[uniffi::export(async_runtime = "tokio")]
+impl CodeHostProvider {
+    pub fn host(&self) -> CodeHostKind {
+        self.host
+    }
+
+    /// What this host has beyond what every one does: hide the rest. A call
+    /// for what it lacks is [`CodeHostError::Unsupported`].
+    pub fn capabilities(&self) -> Vec<CodeHostCapability> {
+        self.host.capabilities()
+    }
+
+    pub fn supports(&self, capability: CodeHostCapability) -> bool {
+        self.host.capabilities().contains(&capability)
+    }
+
+    /// The user the token belongs to. Also how to check that a token works.
+    ///
+    /// # Errors
+    /// [`CodeHostError::InvalidToken`] when the host does not accept it.
+    pub async fn current_user(&self) -> Result<CodeHostUser, CodeHostError> {
+        self.audit
+            .run("code_host.current_user", self.api.current_user())
+            .await
+    }
+
+    /// The account's repositories, search, stars, watching and forks.
+    pub fn repositories(&self) -> Arc<CodeHostRepositories> {
+        CodeHostRepositories::new(self.api.clone(), self.audit())
+    }
+}
+
+#[cfg(test)]
+#[path = "provider_tests.rs"]
+mod tests;

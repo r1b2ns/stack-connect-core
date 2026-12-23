@@ -1,0 +1,21 @@
+//! Code hosts: GitHub, GitLab and Azure DevOps behind one set of models and
+//! calls.
+//!
+//! - [`provider`]: the connected account and its handles;
+//! - [`areas`]: what a host does, area by area, as internal traits and the
+//!   exported handles over them;
+//! - [`github`]: the GitHub adapter;
+//! - [`model`]: the records and enums every host maps to;
+//! - [`logic`]: what needs no request (diffs, task lists, version bumps, how a
+//!   run reads), exported as functions;
+//! - [`http`]: authentication, redirects, status mapping, paging, polling.
+
+pub(crate) mod areas;
+pub(crate) mod date;
+pub(crate) mod error;
+pub(crate) mod github;
+pub(crate) mod http;
+pub(crate) mod kind;
+pub(crate) mod logic;
+pub(crate) mod model;
+pub(crate) mod provider;

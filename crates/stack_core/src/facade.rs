@@ -11,6 +11,8 @@ use crate::ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, DebugLogger, NetworkAuditSink,
     SessionStore,
 };
+use crate::providers::codehost::kind::CodeHostKind;
+use crate::providers::codehost::provider::{self as codehost, CodeHostProvider};
 use crate::providers::firebase::provider::FirebaseProvider;
 use crate::providers::google::client::GoogleClient;
 use crate::providers::google::service::{FIREBASE_SCOPES, PUBSUB_SCOPES};
@@ -263,6 +265,42 @@ pub fn connect_google_pubsub(
         client,
         google_audit(audit_sink, &account_id, NetworkAuditProvider::Other),
     ))
+}
+
+/// Builds a connected [`CodeHostProvider`] from the token `store` holds for
+/// `account_id`. Like [`connect`], it only reads secrets: the first request
+/// (e.g. [`CodeHostProvider::current_user`]) says whether the token works.
+///
+/// The keys read, per host:
+///
+/// - GitHub: `token` (a personal access token, classic or fine-grained) and,
+///   for a GitHub Enterprise Server, `baseUrl`: the root of its API
+///   (`https://github.example.com/api/v3`). It must be `https`, and the token
+///   is sent to no other server.
+///
+/// GitLab and Azure DevOps are not connectable yet.
+///
+/// When `debug_logger` is `Some`, every request is logged as a runnable cURL
+/// with its response, credentials masked. When `audit_sink` is `Some`, it
+/// receives every exchange, credentials masked too: the bodies are those of
+/// private repositories.
+///
+/// # Errors
+/// [`StackError::InvalidCredentials`] for a blank or malformed token or an
+/// address that is not one, [`StackError::Unsupported`] for a host that is not
+/// connectable yet.
+#[uniffi::export(default(audit_sink = None))]
+pub fn connect_code_host(
+    host: CodeHostKind,
+    account_id: String,
+    store: Arc<dyn CredentialStore>,
+    debug_logger: Option<Arc<dyn DebugLogger>>,
+    audit_sink: Option<Arc<dyn NetworkAuditSink>>,
+) -> Result<Arc<CodeHostProvider>, StackError> {
+    let api = codehost::connect(host, &account_id, store.as_ref(), debug_logger)?;
+    let audit = AuditTarget::new(audit_sink, Some(&account_id), NetworkAuditProvider::Other)
+        .map(AuditTarget::redacting_code_host_credentials);
+    Ok(CodeHostProvider::new(host, api, audit))
 }
 
 /// The audit target of a Firebase or Pub/Sub account, whose entries never

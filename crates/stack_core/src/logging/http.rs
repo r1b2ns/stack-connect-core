@@ -17,11 +17,12 @@ const PUBLISHER_PREFIX: &str = "/androidpublisher/v3/";
 
 /// Response headers that carry a server-side request id, in lookup order.
 /// Quoting one lets a support request point at the exact call.
-const REQUEST_ID_HEADERS: [&str; 4] = [
+const REQUEST_ID_HEADERS: [&str; 5] = [
     "x-request-id",
     "x-goog-request-id",
     "x-apple-request-uuid",
     "x-cloud-trace-context",
+    "x-github-request-id",
 ];
 
 /// At most this many characters of a non-JSON error body are logged.
@@ -91,10 +92,50 @@ pub(crate) fn millis(elapsed: Duration) -> String {
     format!("{} ms", elapsed.as_millis())
 }
 
+/// Whether `err` means there is no connection at all: the name did not
+/// resolve, or the network or host is unreachable. A refused connection, a
+/// timeout or a certificate problem is not: something answered, or might.
+pub(crate) fn is_offline(err: &reqwest::Error) -> bool {
+    let mut source = err.source();
+    while let Some(cause) = source {
+        if let Some(io) = cause.downcast_ref::<std::io::Error>() {
+            if matches!(
+                io.kind(),
+                std::io::ErrorKind::NetworkUnreachable
+                    | std::io::ErrorKind::HostUnreachable
+                    | std::io::ErrorKind::NetworkDown
+            ) {
+                return true;
+            }
+        }
+        // hyper-util names the step that failed, not a typed error.
+        if cause.to_string().starts_with("dns error") {
+            return true;
+        }
+        source = cause.source();
+    }
+    false
+}
+
 /// A transport failure without its URL (reqwest's `Display` embeds the full
 /// URL, query included): the failure kind plus the innermost cause.
 pub(crate) fn transport_failure(err: &reqwest::Error) -> String {
-    let kind = if err.is_timeout() {
+    let kind = transport_failure_kind(err);
+    let mut innermost = None;
+    let mut source = err.source();
+    while let Some(cause) = source {
+        innermost = Some(cause.to_string());
+        source = cause.source();
+    }
+    match innermost {
+        Some(cause) => format!("{kind}: {cause}"),
+        None => kind.to_string(),
+    }
+}
+
+/// The kind of a transport failure, in words that name no server.
+pub(crate) fn transport_failure_kind(err: &reqwest::Error) -> &'static str {
+    if err.is_timeout() {
         "timeout"
     } else if err.is_connect() {
         "connection failed"
@@ -106,16 +147,6 @@ pub(crate) fn transport_failure(err: &reqwest::Error) -> String {
         "invalid request"
     } else {
         "transport error"
-    };
-    let mut innermost = None;
-    let mut source = err.source();
-    while let Some(cause) = source {
-        innermost = Some(cause.to_string());
-        source = cause.source();
-    }
-    match innermost {
-        Some(cause) => format!("{kind}: {cause}"),
-        None => kind.to_string(),
     }
 }
 
