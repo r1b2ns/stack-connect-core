@@ -179,6 +179,22 @@ pub(crate) trait AppStoreVersionsImpl: Send + Sync {
         demo_account_password: Option<String>,
         is_demo_account_required: Option<bool>,
     ) -> Result<AppReviewDetailInfo, StackError>;
+
+    /// Creates the app review detail of `version_id`, sending only the provided
+    /// attributes, and returns it.
+    #[allow(clippy::too_many_arguments)]
+    async fn create_app_review_detail(
+        &self,
+        version_id: String,
+        contact_first_name: Option<String>,
+        contact_last_name: Option<String>,
+        contact_email: Option<String>,
+        contact_phone: Option<String>,
+        notes: Option<String>,
+        demo_account_name: Option<String>,
+        demo_account_password: Option<String>,
+        is_demo_account_required: Option<bool>,
+    ) -> Result<AppReviewDetailInfo, StackError>;
 }
 
 /// UniFFI-exported App Store Versions capability handle. A thin, binding-friendly
@@ -704,6 +720,47 @@ impl AppStoreVersions {
                 "app_store_versions.update_app_review_detail",
                 self.inner.update_app_review_detail(
                     detail_id,
+                    contact_first_name,
+                    contact_last_name,
+                    contact_email,
+                    contact_phone,
+                    notes,
+                    demo_account_name,
+                    demo_account_password,
+                    is_demo_account_required,
+                ),
+            )
+            .await
+    }
+
+    /// Creates the app review detail of `version_id`, for a version where
+    /// [`Self::fetch_app_review_detail`] answers `None`, and returns it. The
+    /// attributes are those of [`Self::update_app_review_detail`]; only the
+    /// `Some` ones are sent.
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] when App Store Connect reports pending
+    /// agreements, [`StackError::Http`] on any other non-2xx response (a version
+    /// that already has a detail included), [`StackError::Decode`] on malformed
+    /// JSON, or [`StackError::Network`] on transport failure.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn create_app_review_detail(
+        &self,
+        version_id: String,
+        contact_first_name: Option<String>,
+        contact_last_name: Option<String>,
+        contact_email: Option<String>,
+        contact_phone: Option<String>,
+        notes: Option<String>,
+        demo_account_name: Option<String>,
+        demo_account_password: Option<String>,
+        is_demo_account_required: Option<bool>,
+    ) -> Result<AppReviewDetailInfo, StackError> {
+        self.audit
+            .run(
+                "app_store_versions.create_app_review_detail",
+                self.inner.create_app_review_detail(
+                    version_id,
                     contact_first_name,
                     contact_last_name,
                     contact_email,

@@ -1850,6 +1850,47 @@ impl AppReviewDetailResource {
     }
 }
 
+/// The writable attributes of an app review detail: only the `Some` ones, as
+/// both the create and the update send them.
+#[allow(clippy::too_many_arguments)]
+fn app_review_detail_attributes(
+    contact_first_name: Option<&str>,
+    contact_last_name: Option<&str>,
+    contact_email: Option<&str>,
+    contact_phone: Option<&str>,
+    notes: Option<&str>,
+    demo_account_name: Option<&str>,
+    demo_account_password: Option<&str>,
+    is_demo_account_required: Option<bool>,
+) -> serde_json::Map<String, serde_json::Value> {
+    let mut attributes = serde_json::Map::new();
+    if let Some(value) = contact_first_name {
+        attributes.insert("contactFirstName".into(), json!(value));
+    }
+    if let Some(value) = contact_last_name {
+        attributes.insert("contactLastName".into(), json!(value));
+    }
+    if let Some(value) = contact_email {
+        attributes.insert("contactEmail".into(), json!(value));
+    }
+    if let Some(value) = contact_phone {
+        attributes.insert("contactPhone".into(), json!(value));
+    }
+    if let Some(value) = notes {
+        attributes.insert("notes".into(), json!(value));
+    }
+    if let Some(value) = demo_account_name {
+        attributes.insert("demoAccountName".into(), json!(value));
+    }
+    if let Some(value) = demo_account_password {
+        attributes.insert("demoAccountPassword".into(), json!(value));
+    }
+    if let Some(value) = is_demo_account_required {
+        attributes.insert("demoAccountRequired".into(), json!(value));
+    }
+    attributes
+}
+
 // ---------------------------------------------------------------------------
 // Users & user invitations (JSON:API)
 // ---------------------------------------------------------------------------
@@ -6773,32 +6814,16 @@ impl AppStoreClient {
         let url = format!("{}/v1/appStoreReviewDetails/{detail_id}", self.base_url);
         let token = self.auth.credential().await?;
 
-        let mut attributes = serde_json::Map::new();
-        if let Some(value) = contact_first_name {
-            attributes.insert("contactFirstName".into(), json!(value));
-        }
-        if let Some(value) = contact_last_name {
-            attributes.insert("contactLastName".into(), json!(value));
-        }
-        if let Some(value) = contact_email {
-            attributes.insert("contactEmail".into(), json!(value));
-        }
-        if let Some(value) = contact_phone {
-            attributes.insert("contactPhone".into(), json!(value));
-        }
-        if let Some(value) = notes {
-            attributes.insert("notes".into(), json!(value));
-        }
-        if let Some(value) = demo_account_name {
-            attributes.insert("demoAccountName".into(), json!(value));
-        }
-        if let Some(value) = demo_account_password {
-            attributes.insert("demoAccountPassword".into(), json!(value));
-        }
-        if let Some(value) = is_demo_account_required {
-            attributes.insert("demoAccountRequired".into(), json!(value));
-        }
-
+        let attributes = app_review_detail_attributes(
+            contact_first_name,
+            contact_last_name,
+            contact_email,
+            contact_phone,
+            notes,
+            demo_account_name,
+            demo_account_password,
+            is_demo_account_required,
+        );
         let request_body = json!({
             "data": {
                 "type": "appStoreReviewDetails",
@@ -6807,9 +6832,71 @@ impl AppStoreClient {
             }
         });
 
-        let (status, response_body) = self
-            .send_and_read(self.http.patch(&url).authorize(&token).json(&request_body))
-            .await?;
+        self.send_app_review_detail(self.http.patch(&url).authorize(&token).json(&request_body))
+            .await
+    }
+
+    /// Creates the app review detail of `version_id`, which must have none yet.
+    ///
+    /// `POST /v1/appStoreReviewDetails` with a JSON:API body that includes only
+    /// the `Some` attributes plus the `appStoreVersion` relationship. Success is
+    /// any 2xx (`201 Created`); the returned single-resource document is mapped
+    /// into an [`AppReviewDetailInfo`].
+    ///
+    /// # Errors
+    /// [`StackError::PendingAgreements`] on a pending-agreements 403,
+    /// [`StackError::Http`] on any other non-2xx response (a version that already
+    /// has a detail included), [`StackError::Decode`] on malformed JSON, or
+    /// [`StackError::Network`] on transport failure.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn create_app_review_detail(
+        &self,
+        version_id: &str,
+        contact_first_name: Option<&str>,
+        contact_last_name: Option<&str>,
+        contact_email: Option<&str>,
+        contact_phone: Option<&str>,
+        notes: Option<&str>,
+        demo_account_name: Option<&str>,
+        demo_account_password: Option<&str>,
+        is_demo_account_required: Option<bool>,
+    ) -> Result<AppReviewDetailInfo, StackError> {
+        let url = format!("{}/v1/appStoreReviewDetails", self.base_url);
+        let token = self.auth.credential().await?;
+
+        let attributes = app_review_detail_attributes(
+            contact_first_name,
+            contact_last_name,
+            contact_email,
+            contact_phone,
+            notes,
+            demo_account_name,
+            demo_account_password,
+            is_demo_account_required,
+        );
+        let request_body = json!({
+            "data": {
+                "type": "appStoreReviewDetails",
+                "attributes": attributes,
+                "relationships": {
+                    "appStoreVersion": {
+                        "data": { "type": "appStoreVersions", "id": version_id }
+                    }
+                }
+            }
+        });
+
+        self.send_app_review_detail(self.http.post(&url).authorize(&token).json(&request_body))
+            .await
+    }
+
+    /// Sends a create or an update of an app review detail and maps the
+    /// single-resource document it answers with.
+    async fn send_app_review_detail(
+        &self,
+        request: reqwest::RequestBuilder,
+    ) -> Result<AppReviewDetailInfo, StackError> {
+        let (status, response_body) = self.send_and_read(request).await?;
         if !status.is_success() {
             if let Some(err) = pending_agreements_error(status.as_u16(), &response_body) {
                 return Err(err);
@@ -15070,6 +15157,142 @@ mod tests {
             .await
             .unwrap_err();
         assert!(matches!(err, StackError::Http { status: 404, .. }));
+    }
+
+    #[tokio::test]
+    async fn create_app_review_detail_posts_the_version_and_only_the_given_attributes() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/appStoreReviewDetails"))
+            .and(wiremock::matchers::body_json(serde_json::json!({
+                "data": {
+                    "type": "appStoreReviewDetails",
+                    "attributes": {
+                        "contactFirstName": "Ada",
+                        "contactEmail": "ada@example.com",
+                        "demoAccountRequired": false
+                    },
+                    "relationships": {
+                        "appStoreVersion": {
+                            "data": { "type": "appStoreVersions", "id": "ver-1" }
+                        }
+                    }
+                }
+            })))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "data": {
+                    "type": "appStoreReviewDetails",
+                    "id": "detail-new",
+                    "attributes": {
+                        "contactFirstName": "Ada",
+                        "contactEmail": "ada@example.com",
+                        "demoAccountRequired": false
+                    }
+                }
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let detail = client(server.uri())
+            .create_app_review_detail(
+                "ver-1",
+                Some("Ada"),
+                None,
+                Some("ada@example.com"),
+                None,
+                None,
+                None,
+                None,
+                Some(false),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(detail.id, "detail-new");
+        assert_eq!(detail.contact_first_name.as_deref(), Some("Ada"));
+        assert_eq!(detail.contact_email.as_deref(), Some("ada@example.com"));
+        assert!(detail.contact_last_name.is_none());
+        assert_eq!(detail.is_demo_account_required, Some(false));
+    }
+
+    #[tokio::test]
+    async fn create_app_review_detail_sends_every_attribute_under_its_own_name() {
+        let server = MockServer::start().await;
+        let attributes = serde_json::json!({
+            "contactFirstName": "Ada",
+            "contactLastName": "Lovelace",
+            "contactEmail": "ada@example.com",
+            "contactPhone": "+15551234567",
+            "notes": "Use the demo account.",
+            "demoAccountName": "demo-user",
+            "demoAccountPassword": "fake-demo-pass",
+            "demoAccountRequired": true
+        });
+        Mock::given(method("POST"))
+            .and(path("/v1/appStoreReviewDetails"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(serde_json::json!({
+                "data": { "type": "appStoreReviewDetails", "id": "detail-new" }
+            })))
+            .mount(&server)
+            .await;
+
+        client(server.uri())
+            .create_app_review_detail(
+                "ver-1",
+                Some("Ada"),
+                Some("Lovelace"),
+                Some("ada@example.com"),
+                Some("+15551234567"),
+                Some("Use the demo account."),
+                Some("demo-user"),
+                Some("fake-demo-pass"),
+                Some(true),
+            )
+            .await
+            .unwrap();
+
+        let requests = server.received_requests().await.unwrap();
+        let post = requests
+            .iter()
+            .find(|r| r.url.path() == "/v1/appStoreReviewDetails")
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&post.body).unwrap();
+        assert_eq!(body["data"]["attributes"], attributes);
+    }
+
+    #[tokio::test]
+    async fn create_app_review_detail_surfaces_errors() {
+        for (status, body) in [
+            (409, "a detail already exists"),
+            (403, "The agreement is pending."),
+        ] {
+            let server = MockServer::start().await;
+            Mock::given(method("POST"))
+                .and(path("/v1/appStoreReviewDetails"))
+                .respond_with(
+                    ResponseTemplate::new(status).set_body_json(serde_json::json!({
+                        "errors": [{ "detail": body }]
+                    })),
+                )
+                .mount(&server)
+                .await;
+
+            let err = client(server.uri())
+                .create_app_review_detail("ver-1", None, None, None, None, None, None, None, None)
+                .await
+                .unwrap_err();
+            match status {
+                409 => assert!(
+                    matches!(err, StackError::Http { status: 409, .. }),
+                    "{err:?}"
+                ),
+                _ => assert!(
+                    matches!(err, StackError::PendingAgreements { .. }),
+                    "{err:?}"
+                ),
+            }
+        }
     }
 
     // -----------------------------------------------------------------------

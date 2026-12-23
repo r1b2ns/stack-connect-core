@@ -654,6 +654,34 @@ impl AppStoreVersionsImpl for AppStoreAppStoreVersions {
             )
             .await
     }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn create_app_review_detail(
+        &self,
+        version_id: String,
+        contact_first_name: Option<String>,
+        contact_last_name: Option<String>,
+        contact_email: Option<String>,
+        contact_phone: Option<String>,
+        notes: Option<String>,
+        demo_account_name: Option<String>,
+        demo_account_password: Option<String>,
+        is_demo_account_required: Option<bool>,
+    ) -> Result<AppReviewDetailInfo, StackError> {
+        self.client
+            .create_app_review_detail(
+                &version_id,
+                contact_first_name.as_deref(),
+                contact_last_name.as_deref(),
+                contact_email.as_deref(),
+                contact_phone.as_deref(),
+                notes.as_deref(),
+                demo_account_name.as_deref(),
+                demo_account_password.as_deref(),
+                is_demo_account_required,
+            )
+            .await
+    }
 }
 
 /// App Store Connect implementation of the [`BuildsImpl`] capability contract.
