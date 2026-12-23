@@ -196,8 +196,50 @@ fn a_next_page_is_on_the_same_scheme_host_and_port() {
         ("not a link", false),
     ] {
         let headers = answer(200, &[("link", link)], "").headers;
-        assert_eq!(client.next_page(&headers).is_some(), expected, "{link}");
+        let current = url(&client, "/x");
+        assert_eq!(client.next_page(&current, &headers).is_some(), expected, "{link}");
     }
+}
+
+#[test]
+fn without_a_usable_link_the_page_number_tells_the_next_page() {
+    let client = client("https://git.example.com/api/v4", None);
+    let current = client
+        .url(
+            "/projects",
+            &[("search", "a b"), ("page", "1"), ("per_page", "100")],
+        )
+        .unwrap();
+    let next = |headers: &[(&'static str, &str)]| {
+        client
+            .next_page(&current, &answer(200, headers, "").headers)
+            .map(|url| url.to_string())
+    };
+    let second = "https://git.example.com/api/v4/projects?search=a+b&per_page=100&page=2";
+    assert_eq!(next(&[("x-next-page", "2")]).as_deref(), Some(second));
+    // A server behind a proxy links to its internal name.
+    let internal = (
+        "link",
+        "<http://gitlab.internal/api/v4/projects?page=2>; rel=\"next\"",
+    );
+    assert_eq!(
+        next(&[internal, ("x-next-page", "2")]).as_deref(),
+        Some(second)
+    );
+    // Its own link comes first.
+    let own = (
+        "link",
+        "<https://git.example.com/api/v4/projects?page=7>; rel=\"next\"",
+    );
+    assert_eq!(
+        next(&[own, ("x-next-page", "2")]).as_deref(),
+        Some("https://git.example.com/api/v4/projects?page=7")
+    );
+    for last in ["", " ", "x"] {
+        assert_eq!(next(&[("x-next-page", last)]), None, "{last:?}");
+        assert!(!answer(200, &[("x-next-page", last)], "").has_next_page());
+    }
+    assert!(answer(200, &[("x-next-page", "2")], "").has_next_page());
 }
 
 // MARK: - What a status means

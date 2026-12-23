@@ -107,9 +107,10 @@ impl Answer {
         decode(&self.body)
     }
 
-    /// The `rel="next"` page of the `Link` header.
+    /// Whether a page follows: the `rel="next"` of the `Link` header, or
+    /// GitLab's `X-Next-Page`.
     pub(crate) fn has_next_page(&self) -> bool {
-        next_link(&self.headers).is_some()
+        next_link(&self.headers).is_some() || next_page_number(&self.headers).is_some()
     }
 
     pub(crate) fn header(&self, name: &str) -> Option<&str> {
@@ -247,9 +248,8 @@ impl CodeHostHttp {
         self.get(url).await?.json()
     }
 
-    /// Every item of a listing paginated with the `Link` header, up to
-    /// `max_pages` pages. A next page on another origin ends the listing: the
-    /// token would go with it.
+    /// Every item of a paginated listing, up to `max_pages` pages; see
+    /// [`Self::next_page`].
     pub(crate) async fn get_all<T: DeserializeOwned>(
         &self,
         url: Url,
@@ -259,26 +259,36 @@ impl CodeHostHttp {
         let mut next = Some(url);
         for _ in 0..max_pages {
             let Some(url) = next.take() else { break };
-            let answer = self.get(url).await?;
+            let answer = self.get(url.clone()).await?;
             let page: Vec<T> = answer.json()?;
             items.extend(page);
-            next = self.next_page(&answer.headers);
+            next = self.next_page(&url, &answer.headers);
         }
         Ok(items)
     }
 
-    /// The `rel="next"` page, when it is on the account's origin.
-    pub(crate) fn next_page(&self, headers: &HeaderMap) -> Option<Url> {
-        let next = self.base.join(next_link(headers)?).ok()?;
-        if self.is_own_origin(&next) {
-            return Some(next);
+    /// The page after the one at `current`: the `rel="next"` of the `Link`
+    /// header when it is on the account's origin, else the page GitLab's
+    /// `X-Next-Page` names, at the same address. A server behind a proxy may
+    /// link to its internal name: the token never goes there, and the number
+    /// still tells the page.
+    pub(crate) fn next_page(&self, current: &Url, headers: &HeaderMap) -> Option<Url> {
+        let link = next_link(headers).and_then(|link| self.base.join(link).ok());
+        let is_elsewhere = match link {
+            Some(link) if self.is_own_origin(&link) => return Some(link),
+            other => other.is_some(),
+        };
+        if let Some(page) = next_page_number(headers) {
+            return Some(with_page(current, page));
         }
-        logging::error(target::CODE_HOST, || {
-            format!(
-                "{}: a listing stopped at a next page on another server",
-                self.kind.slug()
-            )
-        });
+        if is_elsewhere {
+            logging::error(target::CODE_HOST, || {
+                format!(
+                    "{}: a listing stopped at a next page on another server",
+                    self.kind.slug()
+                )
+            });
+        }
         None
     }
 
@@ -596,6 +606,26 @@ fn next_link(headers: &HeaderMap) -> Option<&str> {
             })
             .then_some(target)
     })
+}
+
+/// The page GitLab says comes next; its header is blank on the last one.
+fn next_page_number(headers: &HeaderMap) -> Option<u32> {
+    header(headers, "x-next-page")?.trim().parse().ok()
+}
+
+/// `url` with its `page` parameter set to `page`.
+fn with_page(url: &Url, page: u32) -> Url {
+    let others: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(name, _)| name != "page")
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect();
+    let mut next = url.clone();
+    next.query_pairs_mut()
+        .clear()
+        .extend_pairs(others)
+        .append_pair("page", &page.to_string());
+    next
 }
 
 /// The host's reason in an error answer: GitHub's `message` and each
