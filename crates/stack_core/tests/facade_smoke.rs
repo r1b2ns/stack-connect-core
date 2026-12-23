@@ -627,3 +627,34 @@ async fn a_gitlab_account_connects_to_the_address_people_type() {
         Err(CodeHostError::InvalidArgument { .. })
     ));
 }
+
+/// UniFFI copies the docs into block comments of the Kotlin and Swift files,
+/// where these comments nest: a branch pattern such as `release` + `/*` opens
+/// one that never closes, and everything after it is lost.
+#[test]
+fn docs_of_the_code_host_api_do_not_open_or_close_a_block_comment() {
+    let mut pending =
+        vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/providers/codehost")];
+    let mut read = 0;
+    while let Some(path) = pending.pop() {
+        if path.is_dir() {
+            pending.extend(
+                std::fs::read_dir(&path)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path()),
+            );
+            continue;
+        }
+        read += 1;
+        for (index, line) in std::fs::read_to_string(&path).unwrap().lines().enumerate() {
+            let is_doc = line.trim_start().starts_with("///");
+            assert!(
+                !(is_doc && (line.contains("/*") || line.contains("*/"))),
+                "{}:{} breaks the generated bindings",
+                path.display(),
+                index + 1
+            );
+        }
+    }
+    assert!(read > 50, "Only {read} files were read");
+}

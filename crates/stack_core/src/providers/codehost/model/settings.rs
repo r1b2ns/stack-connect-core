@@ -343,7 +343,7 @@ pub enum GitLabBranchAccess {
 /// role are not here; saving keeps them.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct GitLabProtectedBranch {
-    /// A name or a pattern (`release/*`).
+    /// A name or a pattern, where a star stands for any text.
     pub name: String,
     pub push_access: GitLabBranchAccess,
     pub merge_access: GitLabBranchAccess,
