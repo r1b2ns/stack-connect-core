@@ -4,7 +4,7 @@
 //! - [`provider`]: the connected account and its handles;
 //! - [`areas`]: what a host does, area by area, as internal traits and the
 //!   exported handles over them;
-//! - [`github`], [`gitlab`]: the adapters;
+//! - [`github`], [`gitlab`], [`azure`]: the adapters;
 //! - [`model`]: the records and enums every host maps to;
 //! - [`logic`]: what needs no request (diffs, task lists, version bumps, how a
 //!   run reads), exported as functions;
@@ -12,7 +12,6 @@
 
 mod adapter;
 pub(crate) mod areas;
-#[cfg(test)]
 pub(crate) mod azure;
 mod concurrency;
 pub(crate) mod date;

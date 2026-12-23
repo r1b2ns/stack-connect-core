@@ -369,7 +369,6 @@ pub struct AzureBranchPolicyCount {
 }
 
 /// The most reviewers a policy can ask for.
-#[cfg(test)]
 pub(crate) const MAX_AZURE_REVIEWERS: u32 = 10;
 
 /// The policies of a branch. Those a person made on the host's page and that
@@ -409,7 +408,6 @@ pub struct AzureBranchPolicies {
     pub builds: Vec<AzureBuildPolicy>,
 }
 
-#[cfg(test)]
 impl AzureBranchPolicies {
     /// Of a branch without any.
     pub(crate) fn of(branch: String) -> Self {

@@ -237,14 +237,13 @@ There is no FRB wrapper for them.
 
 **Code hosts.** `connect_code_host(host, account_id, store, debug_logger, audit_sink)` →
 `CodeHostProvider`, with its own error type (`CodeHostError`) for the same reason. The
-store holds a personal access token and, for a server of one's own, its address (`https` only):
+store holds a personal access token and where it is for (`https` only):
 
 - **GitHub** (github.com and Enterprise Server): `token`, `baseUrl` (`https://host/api/v3`);
 - **GitLab** (gitlab.com and self-managed): `token`, `instanceUrl` (`https://host`, tidied up by
-  `code_instance_address`, which also says why an address is refused).
-
-Azure DevOps has its place in the models and in `CodeHostCapability`, and is refused at connect
-until its adapter exists.
+  `code_instance_address`, which also says why an address is refused);
+- **Azure DevOps** (dev.azure.com): `token`, `organization` (its name or address, read by
+  `code_organization_name`). `current_user()` gives the organization as the host spells it.
 
 | | |
 | --- | --- |
@@ -253,14 +252,14 @@ until its adapter exists.
 | `history()` | branches, tags, commits, a commit and its diffs, pushes, tag creation |
 | `contents()` | directories, files (text, binary, too large), README |
 | `pipelines()` | runs, jobs (the ones not created yet included), the end of a failing log, re-run, cancel, start a workflow |
-| `deployments()` | GitHub: the environments a run waits for, approve and reject. GitLab: a deployment's missing approvals, approve (then start its job) and reject, the deployment that blocks a job, start a manual job |
-| `pull_requests()` | lists, detail, files, reviewers, conversation, checks, reviews, comments, merge (rule bypass included) |
-| `issues()` | lists, detail with sub-issues, comments, create, edit, labels |
+| `deployments()` | GitHub: the environments a run waits for, approve and reject. GitLab: a deployment's missing approvals, approve (then start its job) and reject, the deployment that blocks a job, start a manual job. Azure DevOps: answer an approval a pipeline waits for |
+| `pull_requests()` | lists, detail, files, reviewers, conversation, checks, reviews (Azure DevOps' five votes too), comments, merge (rule bypass included) |
+| `issues()` | lists, detail with sub-issues, comments, create, edit, labels. Azure DevOps: work items |
 | `releases()` | lists, by tag or id, create, generated notes |
-| `feed()` | activity feed, repository activity, inbox and its writes |
-| `settings()` | repository settings, one change at a time, branch rules (protected branches on GitLab) |
-| `webhooks()` | list, create, update, delete, and keeping one webhook of the push relay in place |
-| Functions | `code_*`: the address of a GitLab server, diffs, run overview and progress, workflow inputs, task lists, tag names, version suggestions, release notes, webhook events per alert |
+| `feed()` | activity feed, repository activity, inbox and its writes (on Azure DevOps, what waits for the user) |
+| `settings()` | repository settings, one change at a time, branch rules (protected branches on GitLab, policies on Azure DevOps) |
+| `webhooks()` | list, create, update, delete, and keeping one webhook of the push relay in place. Azure DevOps: also one for a whole project |
+| Functions | `code_*`: the address of a GitLab server, the name of an Azure DevOps organization, diffs, run overview and progress, workflow inputs, task lists, tag names, version suggestions, release notes, webhook events per alert |
 
 The token goes to the account's own origin and nowhere else: redirects are followed by hand,
 a next page on another server ends the listing, and a CI log is downloaded from its signed URL

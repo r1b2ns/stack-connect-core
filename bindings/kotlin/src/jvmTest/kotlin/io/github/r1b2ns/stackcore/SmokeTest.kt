@@ -350,9 +350,6 @@ class SmokeTest {
         assertFailsWith<StackException.InvalidCredentials> {
             connectCodeHost(CodeHostKind.GIT_HUB, "gh-1", MapCredentialStore(emptyMap()), debugLogger = null)
         }
-        assertFailsWith<StackException.Unsupported> {
-            connectCodeHost(CodeHostKind.AZURE_DEV_OPS, "az-1", codeHostStore(), debugLogger = null)
-        }
     }
 
     @Test
@@ -396,6 +393,38 @@ class SmokeTest {
         val change = CodeSettingChange.GitLabAccess(GitLabFeature.WIKI, GitLabAccessLevel.PRIVATE)
         val shown = codeSettingsApplying(settings, change).hostSettings as CodeHostSettings.GitLab
         assertEquals(GitLabAccessLevel.PRIVATE, shown.settings.features.single().level)
+    }
+
+    @Test
+    fun `an Azure DevOps account connects to an organization`() = runBlocking {
+        val typed = "https://dev.azure.com/Northwind/"
+        assertEquals("northwind", codeOrganizationName(typed))
+        assertNull(codeOrganizationName("https://example.com"))
+        assertFailsWith<StackException.InvalidCredentials> {
+            connectCodeHost(CodeHostKind.AZURE_DEV_OPS, "az-1", codeHostStore(), debugLogger = null)
+        }
+        val store = MapCredentialStore(mapOf("token" to "azure-smoke", "organization" to typed))
+        connectCodeHost(CodeHostKind.AZURE_DEV_OPS, "az-1", store, debugLogger = null).use { host ->
+            assertTrue(host.supports(CodeHostCapability.PIPELINE_APPROVALS))
+            assertTrue(host.supports(CodeHostCapability.PROJECT_WEBHOOKS))
+            val repository = codeRepository("northwind/Mobile App/app").copy(host = CodeHostKind.AZURE_DEV_OPS)
+            // Refused before anything is sent.
+            assertFailsWith<CodeHostException.Unsupported> {
+                host.releases().use { it.list(repository, null) }
+            }
+            assertFailsWith<CodeHostException.InvalidArgument> {
+                val config = CodeWebhookConfig("https://push.example.com/ci/azure/r1", "whsec-smoke", listOf("x"))
+                host.webhooks().use { it.create(repository, config) }
+            }
+            assertFailsWith<CodeHostException.InvalidArgument> {
+                val policies = AzureBranchPolicies("main", requireMinimumReviewers = true, minimumReviewers = 11u)
+                host.settings().use { it.saveBranchRules(repository, CodeBranchRules.AzureDevOps(policies)) }
+            }
+        }
+        val events = codeWebhookEvents(CodeHostKind.AZURE_DEV_OPS, listOf(CodeWebhookAlert.RELEASE))
+        assertEquals(listOf("git.push"), codeWebhookRepositoryEvents(CodeHostKind.AZURE_DEV_OPS, events))
+        assertEquals(6, codeWebhookProjectEvents(CodeHostKind.AZURE_DEV_OPS, events).size)
+        assertEquals(emptyList<String>(), CodeProjectWebhookCleanup().keeping)
     }
 
     @Test

@@ -8,14 +8,15 @@ use std::sync::Mutex;
 use std::collections::HashMap;
 
 use stack_core::{
-    available_services, code_host_capabilities, code_instance_address, connect, connect_code_host,
-    connect_firebase, connect_firebase_with_access_token, connect_google_pubsub,
+    available_services, code_host_capabilities, code_instance_address, code_organization_name,
+    code_webhook_events, code_webhook_project_events, code_webhook_repository_events, connect,
+    connect_code_host, connect_firebase, connect_firebase_with_access_token, connect_google_pubsub,
     connect_with_access_token, connect_with_apple_session, credential_schema, remote_config_diff,
     remote_config_snapshot, set_core_logger, AccessTokenProvider, AppleIdSignIn, Capability,
     CodeDeploymentApprovalRequest, CodeDeploymentDecision, CodeHostCapability, CodeHostError,
-    CodeHostKind, CodeHostRepository, CodeInstanceAddress, CodeRepositoryVisibility, CoreLogger,
-    CredentialStore, GoogleApiError, LogLevel, Provider, RemoteConfigVersionInfo, ServiceKind,
-    SessionStore, StackError,
+    CodeHostKind, CodeHostRepository, CodeInstanceAddress, CodeRepositoryVisibility,
+    CodeWebhookAlert, CodeWebhookConfig, CoreLogger, CredentialStore, GoogleApiError, LogLevel,
+    Provider, RemoteConfigVersionInfo, ServiceKind, SessionStore, StackError,
 };
 
 #[test]
@@ -561,14 +562,6 @@ fn an_unusable_code_host_account_is_refused_at_connect() {
             "{secrets:?}"
         );
     }
-    let azure = connect_code_host(
-        CodeHostKind::AzureDevOps,
-        "acct-1".into(),
-        MapStore::new(&[("token", "smoke")]),
-        None,
-        None,
-    );
-    assert!(matches!(azure, Err(StackError::Unsupported { .. })));
 }
 
 #[tokio::test]
@@ -626,6 +619,73 @@ async fn a_gitlab_account_connects_to_the_address_people_type() {
         refused,
         Err(CodeHostError::InvalidArgument { .. })
     ));
+}
+
+#[tokio::test]
+async fn an_azure_devops_account_connects_to_an_organization() {
+    let connect = |organization: &str| {
+        connect_code_host(
+            CodeHostKind::AzureDevOps,
+            "acct-1".into(),
+            MapStore::new(&[("token", "azure-smoke"), ("organization", organization)]),
+            None,
+            None,
+        )
+    };
+    let typed = "https://dev.azure.com/Northwind/";
+    assert_eq!(
+        code_organization_name(typed.into()).as_deref(),
+        Some("northwind")
+    );
+    assert_eq!(code_organization_name("https://example.com".into()), None);
+    assert!(matches!(
+        connect("https://example.com"),
+        Err(StackError::InvalidCredentials { .. })
+    ));
+    let host = connect(typed).unwrap();
+    assert_eq!(host.host(), CodeHostKind::AzureDevOps);
+    for capability in [
+        CodeHostCapability::PipelineApprovals,
+        CodeHostCapability::ExtendedReviewVerdicts,
+        CodeHostCapability::ProjectWebhooks,
+    ] {
+        assert!(host.supports(capability));
+    }
+    assert!(!host.supports(CodeHostCapability::Releases));
+
+    // Refused before anything is sent.
+    let repository = CodeHostRepository {
+        host: CodeHostKind::AzureDevOps,
+        external_id: "repo-1".into(),
+        full_path: "northwind/Mobile App/app".into(),
+        name: "app".into(),
+        default_branch: Some("main".into()),
+        web_url: None,
+        visibility: CodeRepositoryVisibility::Private,
+        last_activity_at_ms: None,
+        summary: None,
+    };
+    let starred = host.repositories().starred().await;
+    assert!(matches!(starred, Err(CodeHostError::Unsupported { .. })));
+    let config = CodeWebhookConfig {
+        url: "https://push.example.com/ci/azure/r1".into(),
+        secret: "whsec-smoke".into(),
+        events: vec!["not an event".into()],
+    };
+    assert!(matches!(
+        host.webhooks().create(repository, config).await,
+        Err(CodeHostError::InvalidArgument { .. })
+    ));
+
+    let events = code_webhook_events(CodeHostKind::AzureDevOps, vec![CodeWebhookAlert::Release]);
+    assert_eq!(
+        code_webhook_repository_events(CodeHostKind::AzureDevOps, events.clone()),
+        ["git.push"]
+    );
+    assert_eq!(
+        code_webhook_project_events(CodeHostKind::AzureDevOps, events).len(),
+        6
+    );
 }
 
 /// UniFFI copies the docs into block comments of the Kotlin and Swift files,

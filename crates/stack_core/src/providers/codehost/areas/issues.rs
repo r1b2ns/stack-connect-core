@@ -53,7 +53,9 @@ pub(crate) trait IssuesApi: Send + Sync {
 }
 
 /// The issues of a repository. Reached via
-/// [`crate::CodeHostProvider::issues`].
+/// [`crate::CodeHostProvider::issues`]. On Azure DevOps they are the work items
+/// of its project, at most the 200 last changed, with their text as plain
+/// text.
 #[derive(uniffi::Object)]
 pub struct CodeHostIssues {
     api: Arc<dyn IssuesApi>,
@@ -171,7 +173,8 @@ impl CodeHostIssues {
             .await
     }
 
-    /// The labels an issue can take, at most 100.
+    /// The labels an issue can take, at most 100. None on Azure DevOps, whose
+    /// tags are free text.
     pub async fn labels(
         &self,
         repository: CodeHostRepository,

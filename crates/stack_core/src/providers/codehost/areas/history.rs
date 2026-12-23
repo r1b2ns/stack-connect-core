@@ -147,7 +147,8 @@ impl CodeHostHistory {
     }
 
     /// The diff of one file of `commit`. GitHub and GitLab sent it with the
-    /// commit: no request.
+    /// commit: no request. On Azure DevOps it is worked out from both versions
+    /// of the file.
     pub async fn commit_file_diff(
         &self,
         repository: CodeHostRepository,

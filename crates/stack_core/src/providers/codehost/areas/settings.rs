@@ -110,7 +110,9 @@ impl CodeHostRepositorySettings {
     /// Protects a branch with `rules`, replacing those it had, and returns
     /// them as the host then has them. GitLab takes the old ones off first and
     /// gets them back when it refuses the new ones; after a lost connection,
-    /// read them again.
+    /// read them again. On Azure DevOps only the policies that change are
+    /// written: one shared with other branches changes for them too, and one
+    /// turned off is only taken off this branch.
     ///
     /// # Errors
     /// As [`Self::branch_rules`] and [`Self::apply`].
@@ -127,7 +129,7 @@ impl CodeHostRepositorySettings {
             .await
     }
 
-    /// Stops protecting a branch.
+    /// Stops protecting a branch: on Azure DevOps, takes every policy off it.
     ///
     /// # Errors
     /// As [`Self::apply`].

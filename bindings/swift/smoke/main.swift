@@ -225,7 +225,9 @@ do {
 
 // So are the code hosts, with a typed error of their own.
 final class CodeHostStore: CredentialStore, @unchecked Sendable {
-    func secret(accountId: String, key: String) -> String? { key == "token" ? "ghp_smoke" : nil }
+    func secret(accountId: String, key: String) -> String? {
+        ["token": "ghp_smoke", "organization": "Northwind"][key]
+    }
     func setSecret(accountId: String, key: String, value: String) {}
     func delete(accountId: String) {}
 }
@@ -257,6 +259,24 @@ do {
     fail("expected a path without a namespace to be refused")
 } catch CodeHostError.NotFound {
     print("ok: a GitLab project without a namespace -> CodeHostError.NotFound without a request")
+} catch {
+    fail("unexpected error: \(error)")
+}
+do {
+    guard codeOrganizationName(input: "https://dev.azure.com/Northwind/") == "northwind",
+        codeOrganizationName(input: "https://example.com") == nil
+    else {
+        fail("an Azure DevOps organization is not read")
+    }
+    let host = try connectCodeHost(
+        host: .azureDevOps, accountId: "az-1", store: CodeHostStore(), debugLogger: nil)
+    guard host.supports(capability: .pipelineApprovals), !host.supports(capability: .releases) else {
+        fail("Azure DevOps does not say what it can do")
+    }
+    _ = try await host.repositories().starred()
+    fail("expected stars to be unsupported on Azure DevOps")
+} catch CodeHostError.Unsupported(let capability) where capability == .starring {
+    print("ok: the stars of an Azure DevOps account -> CodeHostError.Unsupported without a request")
 } catch {
     fail("unexpected error: \(error)")
 }

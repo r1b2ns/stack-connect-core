@@ -111,7 +111,7 @@ The Dart (FRB) binding does not expose this sink yet.
 | `appstore` | App Store Connect review-submission decisions |
 | `firebase` | Firebase, Remote Config, Google Analytics, Cloud Messaging and App Distribution calls |
 | `pubsub` | Pub/Sub topics and subscriptions |
-| `codehost` | GitHub, GitLab: refused redirects and next pages, what was left undone after a write (a draft comment, a branch's protection, the job of an approved deployment). Never a repository, a branch or the host's message |
+| `codehost` | GitHub, GitLab, Azure DevOps: refused redirects and next pages, what was left undone after a write (a draft comment, a branch's protection, the job of an approved deployment, a subscription no longer in use), and the parts a screen does without (policies, threads, a part of the inbox). Never a repository, a branch or the host's message |
 
 ## Line formats
 

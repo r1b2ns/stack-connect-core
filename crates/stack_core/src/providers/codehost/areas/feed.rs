@@ -103,7 +103,9 @@ impl CodeHostFeed {
     }
 
     /// The notifications (to-dos on GitLab, what waits for the viewer on Azure
-    /// DevOps), latest first, at most 50.
+    /// DevOps), latest first, at most 50. Azure DevOps has no inbox: this is
+    /// put together from the projects of the first `repositories` (10 at most),
+    /// up to five calls each.
     ///
     /// # Errors
     /// [`CodeHostError::MissingScope`] on GitHub for a fine-grained token:

@@ -134,7 +134,9 @@ impl CodeHostRepositories {
             .await
     }
 
-    /// The repository at `full_path` (`owner/name` on GitHub).
+    /// The repository at `full_path`: `owner/name` on GitHub,
+    /// `group/subgroup/name` on GitLab, `organization/project/name` on Azure
+    /// DevOps.
     ///
     /// # Errors
     /// [`CodeHostError::NotFound`] when there is none, the token cannot see
@@ -263,7 +265,8 @@ impl CodeHostRepositories {
             .await
     }
 
-    /// Where the user can fork a repository to, their own account first.
+    /// Where the user can fork a repository to, their own account first. On
+    /// Azure DevOps, the projects of the organization.
     pub async fn fork_destinations(
         &self,
         repository: CodeHostRepository,

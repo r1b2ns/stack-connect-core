@@ -220,7 +220,8 @@ impl CodeHostPullRequests {
     }
 
     /// The diff of one of its files. GitHub and GitLab sent it with the list:
-    /// no request.
+    /// no request. On Azure DevOps it is worked out from both versions of the
+    /// file.
     pub async fn file_diff(
         &self,
         repository: CodeHostRepository,
@@ -321,7 +322,9 @@ impl CodeHostPullRequests {
     /// Sends a review: the verdict, the summary and every line comment at
     /// once. On GitLab the drafts the person left on the merge request's page
     /// are published with them, and asking for changes is a comment: its API
-    /// has no such verdict.
+    /// has no such verdict. On Azure DevOps a review is sent piece by piece,
+    /// its vote last: after an error, read the conversation before trying
+    /// again.
     ///
     /// # Errors
     /// [`CodeHostError::OwnPullRequest`] for a verdict on one's own;
@@ -398,7 +401,8 @@ impl CodeHostPullRequests {
     /// Merges it. With `bypass_rules` the branch rules are not waited for:
     /// offer it only when [`crate::code_merge_bypass_is_offered`] says so.
     /// The source branch is deleted when asked, best effort: the merge stands
-    /// either way.
+    /// either way. Azure DevOps wants a `bypass_reason`, and is looked at for
+    /// up to 9 seconds: it merges after answering.
     ///
     /// # Errors
     /// [`CodeHostError::HeadChanged`] when the branch has commits the person

@@ -16,11 +16,13 @@ use super::areas::repositories::CodeHostRepositories;
 use super::areas::settings::CodeHostRepositorySettings;
 use super::areas::webhooks::CodeHostWebhooks;
 use super::areas::CodeHostApi;
+use super::azure::{AzureDevOps, SITE};
 use super::error::CodeHostError;
 use super::github::{GitHub, DEFAULT_BASE_URL};
 use super::gitlab::GitLab;
 use super::kind::{CodeHostCapability, CodeHostKind};
 use super::logic::instance_address::{code_instance_address, CodeInstanceAddress};
+use super::logic::organization::organization_in;
 use super::model::CodeHostUser;
 use crate::audit::{AuditBinding, AuditTarget};
 use crate::error::StackError;
@@ -30,6 +32,7 @@ use crate::ports::{CredentialStore, DebugLogger};
 const TOKEN_KEY: &str = "token";
 const BASE_URL_KEY: &str = "baseUrl";
 const INSTANCE_URL_KEY: &str = "instanceUrl";
+const ORGANIZATION_KEY: &str = "organization";
 
 /// The adapter of `kind` for the account `account_id`.
 ///
@@ -67,9 +70,19 @@ pub(crate) fn connect(
             .ok_or_else(|| invalid(INSTANCE_URL_KEY))?;
             Ok(Arc::new(GitLab::new(&token, &instance, debug_logger)?))
         }
-        CodeHostKind::AzureDevOps => Err(StackError::unsupported(
-            "this code host cannot be connected yet",
-        )),
+        CodeHostKind::AzureDevOps => {
+            let token = secret(TOKEN_KEY).ok_or_else(|| invalid(TOKEN_KEY))?;
+            let organization = secret(ORGANIZATION_KEY)
+                .and_then(|typed| organization_in(&typed))
+                .ok_or_else(|| invalid(ORGANIZATION_KEY))?;
+            let site = api_root(SITE).ok_or_else(|| invalid(ORGANIZATION_KEY))?;
+            Ok(Arc::new(AzureDevOps::new(
+                &token,
+                organization,
+                &site,
+                debug_logger,
+            )?))
+        }
     }
 }
 
@@ -133,13 +146,17 @@ impl CodeHostProvider {
         self.host.capabilities().contains(&capability)
     }
 
-    /// The user the token belongs to. Also how to check that a token works.
+    /// The user the token belongs to. Also how to check that a token works. On
+    /// Azure DevOps the organization, as it is spelled there: store it as the
+    /// account's `organization`.
     ///
     /// # Errors
     /// [`CodeHostError::InvalidToken`] when the host does not accept it,
     /// [`CodeHostError::InstanceNotFound`] when no GitLab answers at the
-    /// address of the account. A server name that does not resolve is
-    /// [`CodeHostError::Offline`]: with a connection, the address is wrong.
+    /// address of the account, [`CodeHostError::OrganizationNotFound`] when
+    /// Azure DevOps has no such organization. A server name that does not
+    /// resolve is [`CodeHostError::Offline`]: with a connection, the address is
+    /// wrong.
     pub async fn current_user(&self) -> Result<CodeHostUser, CodeHostError> {
         self.audit
             .run("code_host.current_user", self.api.current_user())

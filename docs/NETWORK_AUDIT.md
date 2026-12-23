@@ -175,13 +175,13 @@ Code host handles:
 | `code_history` | `code_history.branches`, `code_history.tags`, `code_history.commits`, `code_history.commits_between`, `code_history.commit`, `code_history.commit_file_diff`, `code_history.push_detail`, `code_history.create_tag` |
 | `code_contents` | `code_contents.directory`, `code_contents.file`, `code_contents.file_bytes`, `code_contents.readme` |
 | `code_pipelines` | `code_pipelines.latest_run`, `code_pipelines.runs`, `code_pipelines.recent_runs`, `code_pipelines.run`, `code_pipelines.jobs`, `code_pipelines.failing_log`, `code_pipelines.commit_statuses`, `code_pipelines.rerun_failed_jobs`, `code_pipelines.rerun`, `code_pipelines.cancel`, `code_pipelines.workflows`, `code_pipelines.dispatch` |
-| `code_deployments` | `code_deployments.pending`, `code_deployments.review`, `code_deployments.approval_status`, `code_deployments.blocked_deployment`, `code_deployments.decide`, `code_deployments.play_job` |
+| `code_deployments` | `code_deployments.pending`, `code_deployments.review`, `code_deployments.approval_status`, `code_deployments.blocked_deployment`, `code_deployments.decide`, `code_deployments.play_job`, `code_deployments.decide_pipeline_approval` |
 | `code_pull_requests` | `code_pull_requests.open`, `code_pull_requests.open_count`, `code_pull_requests.recently_closed`, `code_pull_requests.detail`, `code_pull_requests.changed_files`, `code_pull_requests.file_diff`, `code_pull_requests.reviewers`, `code_pull_requests.conversation`, `code_pull_requests.checks`, `code_pull_requests.review_summaries`, `code_pull_requests.comments_since`, `code_pull_requests.submit_review`, `code_pull_requests.add_line_comment`, `code_pull_requests.reply`, `code_pull_requests.add_comment`, `code_pull_requests.merge` |
 | `code_issues` | `code_issues.list`, `code_issues.detail`, `code_issues.comments`, `code_issues.create`, `code_issues.edit`, `code_issues.add_comment`, `code_issues.labels` |
 | `code_releases` | `code_releases.list`, `code_releases.by_tag`, `code_releases.by_id`, `code_releases.create`, `code_releases.generate_notes`, `code_releases.milestones` |
 | `code_feed` | `code_feed.activity`, `code_feed.repository_activity`, `code_feed.inbox`, `code_feed.mark_read`, `code_feed.mark_all_read`, `code_feed.mute` |
 | `code_settings` | `code_settings.read`, `code_settings.apply`, `code_settings.branch_rules`, `code_settings.save_branch_rules`, `code_settings.remove_branch_rules` |
-| `code_webhooks` | `code_webhooks.list`, `code_webhooks.create`, `code_webhooks.update`, `code_webhooks.update_events`, `code_webhooks.delete`, `code_webhooks.ensure`, `code_webhooks.align_events`, `code_webhooks.remove_by_url` |
+| `code_webhooks` | `code_webhooks.list`, `code_webhooks.create`, `code_webhooks.update`, `code_webhooks.update_events`, `code_webhooks.delete`, `code_webhooks.ensure`, `code_webhooks.align_events`, `code_webhooks.remove_by_url`, `code_webhooks.target`, `code_webhooks.ensure_for_project`, `code_webhooks.can_delete_for_project`, `code_webhooks.remove_stale_for_project` |
 
 Capability handles:
 

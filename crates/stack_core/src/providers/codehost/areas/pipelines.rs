@@ -206,7 +206,8 @@ impl CodeHostPipelines {
             .await
     }
 
-    /// Runs the failed jobs of a finished run again.
+    /// Runs the failed jobs of a finished run again: the failed stages on Azure
+    /// DevOps, where a classic build has none.
     ///
     /// # Errors
     /// [`CodeHostError::Rejected`] when the host does not take it (too old,
@@ -256,7 +257,7 @@ impl CodeHostPipelines {
 
     /// What can be started by hand at `reference`, with its inputs. GitHub:
     /// the active workflows that declare `workflow_dispatch` (the first 20
-    /// files are read).
+    /// files are read). Azure DevOps: the YAML pipelines of the repository.
     pub async fn workflows(
         &self,
         repository: CodeHostRepository,

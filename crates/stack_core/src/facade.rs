@@ -284,7 +284,12 @@ pub fn connect_google_pubsub(
 ///   is tidied up as [`code_instance_address`](crate::code_instance_address)
 ///   does; `http` is refused.
 ///
-/// Azure DevOps is not connectable yet.
+/// - Azure DevOps (dev.azure.com): `token` (a personal access token) and
+///   `organization`: its name or address, as
+///   [`code_organization_name`](crate::code_organization_name) takes it. The
+///   host names an organization, not a person: keep the `login` of
+///   [`CodeHostProvider::current_user`] as `organization`, it is how the host
+///   spells it.
 ///
 /// When `debug_logger` is `Some`, every request is logged as a runnable cURL
 /// with its response, credentials masked. When `audit_sink` is `Some`, it
@@ -292,9 +297,8 @@ pub fn connect_google_pubsub(
 /// private repositories.
 ///
 /// # Errors
-/// [`StackError::InvalidCredentials`] for a blank or malformed token or an
-/// address that is not one, [`StackError::Unsupported`] for a host that is not
-/// connectable yet.
+/// [`StackError::InvalidCredentials`] for a blank or malformed token, or an
+/// address or an organization that is not one.
 #[uniffi::export(default(audit_sink = None))]
 pub fn connect_code_host(
     host: CodeHostKind,
