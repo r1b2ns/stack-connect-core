@@ -183,6 +183,15 @@ impl AzureDevOps {
         self.get_json(self.http.url("/_apis/connectionData", &[])?)
             .await
     }
+
+    /// The identity id reviews are keyed by: `viewer`'s, else asked of the
+    /// host. `None` when it cannot be read.
+    pub(super) async fn viewer_id(&self, viewer: Option<&CodeHostUser>) -> Option<String> {
+        if let Some(id) = viewer.and_then(|viewer| non_blank(viewer.id.as_deref())) {
+            return Some(id);
+        }
+        self.connection().await.ok()?.user_id()
+    }
 }
 
 // MARK: - Wire types

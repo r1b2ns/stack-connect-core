@@ -7,6 +7,7 @@
 //! [`CodeHostError::MissingScope`].
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
@@ -17,7 +18,7 @@ use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::adapter::{lossy, page_url};
+use super::adapter::{commit_message, excerpt, lossy, page_url, MAX_COMMENT_CHARS};
 use super::error::{CodeHostError, Result};
 use super::http::{segment, Answer, CodeHostHttp, Refusals};
 use super::kind::CodeHostKind;
@@ -32,7 +33,11 @@ mod contents;
 mod deployments;
 mod history;
 mod pipelines;
+mod policies;
+mod pull_requests;
 mod repositories;
+mod review_writes;
+mod threads;
 mod timeline;
 
 /// Every organization is under it.
@@ -57,6 +62,9 @@ pub(crate) struct AzureDevOps {
     http: CodeHostHttp,
     /// Every repository's path starts with it.
     organization: String,
+    /// The waits before each look at a merge the host took and has not
+    /// finished. Tests shorten them.
+    merge_delays: Vec<Duration>,
 }
 
 impl AzureDevOps {
@@ -93,6 +101,7 @@ impl AzureDevOps {
         Ok(Self {
             http: CodeHostHttp::new(CodeHostKind::AzureDevOps, base, headers, debug_logger)?,
             organization,
+            merge_delays: [1, 1, 2, 2, 3].map(Duration::from_secs).to_vec(),
         })
     }
 
@@ -284,6 +293,11 @@ fn query_value(value: &str) -> String {
     utf8_percent_encode(value, QUERY_VALUE).to_string()
 }
 
+/// Identity ids are GUIDs, written in either case.
+fn is_same_id(first: Option<&str>, second: Option<&str>) -> bool {
+    matches!((first, second), (Some(a), Some(b)) if !a.is_empty() && a.eq_ignore_ascii_case(b))
+}
+
 // MARK: - Wire types
 
 /// What every listing is. An item that cannot be read does not cost the
@@ -303,6 +317,7 @@ impl ListWire {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Identity {
+    id: Option<String>,
     display_name: Option<String>,
     /// An e-mail, mostly.
     unique_name: Option<String>,
@@ -331,6 +346,16 @@ struct LinkWire {
 
 fn web_link(links: Option<LinksWire>) -> Option<String> {
     web_url(links?.web?.href.as_deref())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CommitRefWire {
+    commit_id: Option<String>,
+}
+
+fn commit_id(commit: Option<&CommitRefWire>) -> Option<String> {
+    commit?.commit_id.clone()
 }
 
 #[cfg(test)]

@@ -1,8 +1,13 @@
 //! Test-only: an Azure DevOps organization served by [`Host`].
 
+use std::time::Duration;
+
 use super::AzureDevOps;
 use crate::providers::codehost::kind::CodeHostKind;
 use crate::providers::codehost::model::history::{CodeRef, CodeRefKind};
+use crate::providers::codehost::model::pull_requests::{
+    CodeMergeMethod, CodeMergeability, CodePullRequestDetail, CodePullRequestState,
+};
 use crate::providers::codehost::model::repository::testing;
 use crate::providers::codehost::model::repository::CodeHostRepository;
 use crate::providers::codehost::model::CodeHostUser;
@@ -17,7 +22,19 @@ impl Host {
     /// The client of `northwind` on this server.
     pub(crate) fn azure(&self) -> AzureDevOps {
         let site = self.uri().parse().unwrap();
-        AzureDevOps::new(TOKEN, "northwind".into(), &site, None).unwrap()
+        let mut azure = AzureDevOps::new(TOKEN, "northwind".into(), &site, None).unwrap();
+        azure.merge_delays = vec![Duration::ZERO; 2];
+        azure
+    }
+
+    /// Says whose token it is.
+    pub(crate) async fn signs_in_ana(&self) {
+        self.get("/northwind/_apis/connectionData")
+            .body(&format!(
+                r#"{{"authenticatedUser":{{"id":"{ANA}","properties":{{
+                    "Account":{{"$type":"System.String","$value":"Ana@Example.com"}}}}}}}}"#
+            ))
+            .await;
     }
 
     /// The token still reads the organization: only a scope is missing.
@@ -81,5 +98,35 @@ pub(crate) fn ana() -> CodeHostUser {
     CodeHostUser {
         id: Some(ANA.to_uppercase()),
         ..user("northwind")
+    }
+}
+
+/// Pull request 12, `feature/login` to `main`, on its third push.
+pub(crate) fn pull_request() -> CodePullRequestDetail {
+    CodePullRequestDetail {
+        number: 12,
+        title: "Fix login".into(),
+        body: String::new(),
+        author: None,
+        author_display_name: None,
+        state: CodePullRequestState::Open,
+        source_branch: "feature/login".into(),
+        target_branch: "main".into(),
+        head_sha: Some("head".into()),
+        base_sha: Some("base".into()),
+        start_sha: None,
+        latest_iteration_id: Some(3),
+        created_at_ms: None,
+        web_url: None,
+        is_viewer_author: false,
+        mergeability: CodeMergeability::mergeable(),
+        allowed_merge_methods: vec![CodeMergeMethod::Squash],
+        default_merge_method: None,
+        deletes_source_branch_by_default: false,
+        changed_files_count: None,
+        additions: None,
+        deletions: None,
+        is_from_fork: false,
+        viewer_can_bypass_rules: false,
     }
 }
