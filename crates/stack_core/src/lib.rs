@@ -135,6 +135,7 @@ pub use providers::codehost::logic::instance_address::{
 };
 pub use providers::codehost::logic::issues::{code_issue_filters, code_issue_matches};
 pub use providers::codehost::logic::log_excerpt::code_log_excerpt;
+pub use providers::codehost::logic::organization::code_organization_name;
 pub use providers::codehost::logic::runs::{
     code_combined_status, code_run_overview, code_run_progress, CodeJobState, CodeRunJob,
     CodeRunJobCount, CodeRunOverview, CodeRunProgress, CodeRunSegment, CodeRunStage,
