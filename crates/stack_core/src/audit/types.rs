@@ -45,7 +45,7 @@ pub enum NetworkAuditCredentialKind {
     /// A Google OAuth access token in `Authorization: Bearer` (a service
     /// account's exchanged token or the host-supplied user token; opaque, so
     /// `token_expires_at_ms` is `None` unless the token is a JWT). Also a code
-    /// host's token, sent the same way.
+    /// host's token, sent the same way or in `PRIVATE-TOKEN` (GitLab).
     GoogleAccessToken,
     /// The Apple ID web session's cookies (added by the cookie jar below
     /// request building, so they are **not** in `request_headers`) plus its

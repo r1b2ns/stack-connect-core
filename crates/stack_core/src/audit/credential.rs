@@ -8,6 +8,9 @@ use reqwest::header::AUTHORIZATION;
 
 use super::types::{NetworkAuditCredentialKind, NetworkAuditProvider};
 
+/// The header a GitLab access token goes in.
+const PRIVATE_TOKEN: &str = "private-token";
+
 /// A JWT payload larger than this is not decoded (ours are a few hundred
 /// bytes; the cap bounds the work on a hostile or broken token).
 const MAX_JWT_PAYLOAD_CHARS: usize = 16 * 1024;
@@ -24,6 +27,9 @@ pub(super) fn credential_of(
             NetworkAuditCredentialKind::AscJwt
         }
         (true, _) => NetworkAuditCredentialKind::GoogleAccessToken,
+        (false, _) if request.headers().contains_key(PRIVATE_TOKEN) => {
+            NetworkAuditCredentialKind::GoogleAccessToken
+        }
         (false, NetworkAuditProvider::AppleWebSession) => {
             NetworkAuditCredentialKind::AppleSessionCookie
         }
@@ -173,6 +179,15 @@ mod tests {
                 Some(NetworkAuditCredentialKind::Unauthenticated)
             ),
             (NetworkAuditCredentialKind::Unauthenticated, None)
+        );
+    }
+
+    #[test]
+    fn a_private_token_is_an_access_token_without_an_expiry() {
+        let gitlab = request(|b| b.header("PRIVATE-TOKEN", "glpat-test"));
+        assert_eq!(
+            credential_of(&gitlab, NetworkAuditProvider::Other, None),
+            (NetworkAuditCredentialKind::GoogleAccessToken, None)
         );
     }
 
