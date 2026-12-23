@@ -166,7 +166,8 @@ pub use providers::codehost::model::issues::{
     CodeTaskProgress, CodeWorkItemFields,
 };
 pub use providers::codehost::model::pipelines::{
-    CodeCommitStatus, CodeDeploymentDecision, CodePendingDeployment, CodePipelineJob,
+    CodeCommitStatus, CodeDeploymentApprovalOutcome, CodeDeploymentApprovalRequest,
+    CodeDeploymentApprovalStatus, CodeDeploymentDecision, CodePendingDeployment, CodePipelineJob,
     CodePipelineJobHold, CodePipelineRun, CodePipelineRunPage, CodePipelineStatus,
     CodePipelineStep, CodePipelineTrigger, CodeRunFilter, CodeRunStatusFilter, CodeWorkflow,
     CodeWorkflowInput, CodeWorkflowInputKind, CodeWorkflowInputValue,

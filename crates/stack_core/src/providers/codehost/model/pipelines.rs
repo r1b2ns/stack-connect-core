@@ -207,6 +207,49 @@ pub enum CodeDeploymentDecision {
     Rejected,
 }
 
+/// Whether a deployment waits for approvals (GitLab).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CodeDeploymentApprovalStatus {
+    /// The host's own word (`blocked`, `running`).
+    pub raw_status: String,
+    /// Approvals still missing.
+    pub pending_approvals: u32,
+    /// It waits: for approvals, or for its manual job.
+    pub is_blocked: bool,
+    /// It waits for approvals. Blocked without missing any, only its manual
+    /// job has to be started.
+    pub awaits_approval: bool,
+}
+
+/// A deployment to approve or reject (GitLab). Name it by `deployment_id`, or
+/// by the job that deploys, or by its run: the first known is used.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CodeDeploymentApprovalRequest {
+    pub decision: CodeDeploymentDecision,
+    #[uniffi(default = None)]
+    pub deployment_id: Option<String>,
+    /// Also the job started once nothing is missing.
+    #[uniffi(default = None)]
+    pub job_id: Option<String>,
+    #[uniffi(default = None)]
+    pub run_id: Option<String>,
+    #[uniffi(default = None)]
+    pub comment: Option<String>,
+}
+
+/// How [`CodeDeploymentApprovalRequest`] ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum CodeDeploymentApprovalOutcome {
+    Decided,
+    /// It no longer waits, or someone decided first. Nothing changed.
+    AlreadyDecided,
+    /// It waits for its manual job, not for an approval: nothing was approved
+    /// or started.
+    ManualJobOnly,
+    /// Approved, and its job could not be started.
+    ApprovedJobNotStarted,
+}
+
 #[cfg(test)]
 pub(crate) mod testing {
     use super::*;
