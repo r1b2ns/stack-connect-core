@@ -5,6 +5,7 @@ use std::sync::Arc;
 use reqwest::Url;
 
 use super::areas::contents::CodeHostContents;
+use super::areas::deployments::CodeHostDeployments;
 use super::areas::history::CodeHostHistory;
 use super::areas::pipelines::CodeHostPipelines;
 use super::areas::releases::CodeHostReleases;
@@ -142,6 +143,11 @@ impl CodeHostProvider {
     /// CI runs, jobs, logs and starting them.
     pub fn pipelines(&self) -> Arc<CodeHostPipelines> {
         CodeHostPipelines::new(self.api.clone(), self.audit())
+    }
+
+    /// Deployments that wait for an approval.
+    pub fn deployments(&self) -> Arc<CodeHostDeployments> {
+        CodeHostDeployments::new(self.api.clone(), self.audit())
     }
 
     /// Releases.

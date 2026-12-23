@@ -113,6 +113,7 @@ pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
 pub use providers::codehost::areas::contents::CodeHostContents;
+pub use providers::codehost::areas::deployments::CodeHostDeployments;
 pub use providers::codehost::areas::history::CodeHostHistory;
 pub use providers::codehost::areas::pipelines::CodeHostPipelines;
 pub use providers::codehost::areas::releases::CodeHostReleases;

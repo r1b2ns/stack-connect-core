@@ -17,6 +17,7 @@ use crate::ports::DebugLogger;
 use workflow_jobs::WorkflowJobsCache;
 
 mod contents;
+mod deployments;
 mod history;
 mod pipelines;
 mod releases;

@@ -9,6 +9,7 @@ use super::error::{CodeHostError, Result};
 use super::kind::CodeHostCapability;
 
 pub(crate) mod contents;
+pub(crate) mod deployments;
 pub(crate) mod history;
 pub(crate) mod pipelines;
 pub(crate) mod releases;
@@ -20,6 +21,7 @@ pub(crate) trait CodeHostApi:
     + history::HistoryApi
     + contents::ContentsApi
     + pipelines::PipelinesApi
+    + deployments::DeploymentsApi
     + releases::ReleasesApi
 {
 }
@@ -29,6 +31,7 @@ impl<T> CodeHostApi for T where
         + history::HistoryApi
         + contents::ContentsApi
         + pipelines::PipelinesApi
+        + deployments::DeploymentsApi
         + releases::ReleasesApi
 {
 }
