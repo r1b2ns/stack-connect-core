@@ -8,7 +8,8 @@ use reqwest::header::AUTHORIZATION;
 
 use super::types::{NetworkAuditCredentialKind, NetworkAuditProvider};
 
-/// The header a GitLab access token goes in.
+/// The header a GitLab access token goes in. An Azure DevOps one is the
+/// password of `Authorization: Basic`.
 const PRIVATE_TOKEN: &str = "private-token";
 
 /// A JWT payload larger than this is not decoded (ours are a few hundred
@@ -27,7 +28,7 @@ pub(super) fn credential_of(
             NetworkAuditCredentialKind::AscJwt
         }
         (true, _) => NetworkAuditCredentialKind::GoogleAccessToken,
-        (false, _) if request.headers().contains_key(PRIVATE_TOKEN) => {
+        (false, _) if request.headers().contains_key(PRIVATE_TOKEN) || has_basic_auth(request) => {
             NetworkAuditCredentialKind::GoogleAccessToken
         }
         (false, NetworkAuditProvider::AppleWebSession) => {
@@ -56,6 +57,18 @@ fn bearer_token(request: &reqwest::Request) -> Option<&str> {
     let (scheme, token) = value.split_once(' ')?;
     let token = token.trim();
     (scheme.eq_ignore_ascii_case("bearer") && !token.is_empty()).then_some(token)
+}
+
+/// Whether the request signs in with `Authorization: Basic <credentials>`.
+fn has_basic_auth(request: &reqwest::Request) -> bool {
+    request
+        .headers()
+        .get(AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().split_once(' '))
+        .is_some_and(|(scheme, credentials)| {
+            scheme.eq_ignore_ascii_case("basic") && !credentials.trim().is_empty()
+        })
 }
 
 /// The `assertion` field of an `application/x-www-form-urlencoded` body.
@@ -188,6 +201,20 @@ mod tests {
         assert_eq!(
             credential_of(&gitlab, NetworkAuditProvider::Other, None),
             (NetworkAuditCredentialKind::GoogleAccessToken, None)
+        );
+    }
+
+    #[test]
+    fn basic_credentials_are_an_access_token_without_an_expiry() {
+        let azure = request(|b| b.header("authorization", "Basic OnRva2Vu"));
+        assert_eq!(
+            credential_of(&azure, NetworkAuditProvider::Other, None),
+            (NetworkAuditCredentialKind::GoogleAccessToken, None)
+        );
+        let empty = request(|b| b.header("authorization", "Basic "));
+        assert_eq!(
+            credential_of(&empty, NetworkAuditProvider::Other, None).0,
+            NetworkAuditCredentialKind::Unauthenticated
         );
     }
 

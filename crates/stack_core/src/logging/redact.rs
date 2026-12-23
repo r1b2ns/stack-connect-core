@@ -105,12 +105,13 @@ pub(crate) fn redact_google_body(text: &str) -> String {
 /// What is secret in what the code host clients exchange: the authentication
 /// headers, the secret of a webhook, and the token GitLab and Azure DevOps
 /// send along with one (lowercase JSON keys or header names).
-const CODE_HOST_SECRET_KEYS: [&str; 5] = [
+const CODE_HOST_SECRET_KEYS: [&str; 6] = [
     "private-token",
     "authorization",
     "secret",
     "token",
     "basicauthpassword",
+    "basicauthcredentials",
 ];
 
 /// The query parameters that sign a URL (a CI log's download link).
@@ -669,6 +670,14 @@ mod tests {
             (
                 r#"{"config": {"secret": "hush", "url": "https://hooks.example.com"}}"#,
                 r#"{"config": {"secret": "[redacted]", "url": "https://hooks.example.com"}}"#,
+            ),
+            (
+                r#"{"basicAuthUsername":"relay","basicAuthPassword":"hush","url":"u"}"#,
+                r#"{"basicAuthUsername":"relay","basicAuthPassword":"[redacted]","url":"u"}"#,
+            ),
+            (
+                r#"{"basicAuthCredentials":"relay:hush","url":"u"}"#,
+                r#"{"basicAuthCredentials":"[redacted]","url":"u"}"#,
             ),
             (
                 r#"{"download_url":"https://raw.example.com/a.txt?token=ABC"}"#,

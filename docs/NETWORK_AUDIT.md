@@ -77,7 +77,7 @@ unaudited. Adding it there means an FRB-side buffer like the debug logger's
 | `operation`, `parent_operation` (`parentOperation`) | why the call happened (see below) |
 | `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (Firebase, Remote Config, Analytics, FCM, App Distribution), `other` (Pub/Sub and the code hosts: `operation` starts with `code_`) |
 | `account_id` (`accountId`) | the host's account id; `nil` during an Apple ID sign-in |
-| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated`. A code host's token (`Authorization: Bearer`, `PRIVATE-TOKEN` on GitLab) shows as `googleAccessToken`; the download of a CI log from its signed URL is `unauthenticated` |
+| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated`. A code host's token (`Authorization: Bearer`, `PRIVATE-TOKEN` on GitLab, `Authorization: Basic` on Azure DevOps) shows as `googleAccessToken`; the download of a CI log from its signed URL is `unauthenticated` |
 | `token_expires_at_ms` (`tokenExpiresAtMs`) | the `exp` of a JWT credential (App Store Connect bearer, OAuth assertion), in Unix **ms**; `nil` for opaque tokens |
 | `method`, `url` | the full URL, query included |
 | `http_version` (`httpVersion`) | `HTTP/1.1`, `HTTP/2.0`; `nil` without a response |
