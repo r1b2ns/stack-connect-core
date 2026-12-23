@@ -16,6 +16,8 @@ mod concurrency;
 pub(crate) mod date;
 pub(crate) mod error;
 pub(crate) mod github;
+#[cfg(test)]
+pub(crate) mod gitlab;
 pub(crate) mod http;
 pub(crate) mod kind;
 pub(crate) mod logic;
