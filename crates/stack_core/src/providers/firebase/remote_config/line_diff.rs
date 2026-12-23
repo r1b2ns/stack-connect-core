@@ -53,7 +53,7 @@ enum Edit {
 
 /// The lines of `text` without their breaks (`\n` or `\r\n`). A final line
 /// break does not make an empty last line.
-pub(super) fn lines(text: &str) -> Vec<&str> {
+pub(crate) fn lines(text: &str) -> Vec<&str> {
     if text.is_empty() {
         return Vec::new();
     }
@@ -68,7 +68,7 @@ pub(super) fn lines(text: &str) -> Vec<&str> {
 }
 
 /// The changes from `old` to `new`; empty when the lines are the same.
-pub(super) fn diff(old: &[&str], new: &[&str]) -> Vec<TextDiffHunk> {
+pub(crate) fn diff(old: &[&str], new: &[&str]) -> Vec<TextDiffHunk> {
     hunks(
         &edit_script(old, new, MAX_EDIT_DISTANCE),
         old,

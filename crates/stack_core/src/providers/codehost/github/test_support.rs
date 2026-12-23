@@ -163,3 +163,9 @@ pub(crate) fn body(request: &Request) -> serde_json::Value {
 pub(crate) fn repository() -> CodeHostRepository {
     testing::repository("octocat/hello")
 }
+
+pub(crate) fn ms(date: &str) -> Option<i64> {
+    let ms = crate::providers::codehost::date::parse_ms(Some(date));
+    assert!(ms.is_some(), "{date}");
+    ms
+}

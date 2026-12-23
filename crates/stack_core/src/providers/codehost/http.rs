@@ -285,6 +285,17 @@ impl CodeHostHttp {
         self.check_write(reply, refusals)
     }
 
+    /// The answer of `method url` whatever its status, for a call whose
+    /// refusals carry a meaning of their own.
+    pub(crate) async fn send_unchecked(
+        &self,
+        method: Method,
+        url: Url,
+        body: Option<&Value>,
+    ) -> Result<Answer> {
+        self.exchange(method, url, body, &[]).await
+    }
+
     /// `answer` when it is a 2xx, else what a write's refusal means.
     pub(crate) fn check_write(&self, answer: Answer, refusals: Refusals) -> Result<Answer> {
         let rejected = match answer.status.as_u16() {

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
 use reqwest::Url;
+use serde::Deserialize;
 
 use super::error::Result;
 use super::http::{segments, Answer, CodeHostHttp};
@@ -13,6 +14,7 @@ use super::model::repository::CodeHostRepository;
 use crate::error::StackError;
 use crate::ports::DebugLogger;
 
+mod releases;
 mod repositories;
 
 /// The REST API of github.com.
@@ -82,6 +84,16 @@ fn next_cursor(answer: &Answer, page: u32) -> Option<String> {
     answer
         .has_next_page()
         .then(|| page.saturating_add(1).to_string())
+}
+
+/// A person, a team or an app, by login.
+#[derive(Debug, Clone, Deserialize)]
+struct Account {
+    login: Option<String>,
+}
+
+fn login(account: Option<Account>) -> Option<String> {
+    account?.login
 }
 
 #[cfg(test)]

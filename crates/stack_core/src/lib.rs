@@ -112,9 +112,14 @@ pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
 pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, CodeHostKind};
+pub use providers::codehost::model::releases::{
+    CodeRelease, CodeReleaseAsset, CodeReleaseDraft, CodeReleaseLink, CodeReleaseLinkKind,
+    CodeReleaseNotesRequest, CodeReleasePage,
+};
 pub use providers::codehost::model::repository::{
     code_repository_id, code_repository_ids_match, code_repository_namespace, CodeContributor,
     CodeDiscoveredRepository, CodeDiscoveredRepositoryPage, CodeForkDestination,

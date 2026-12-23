@@ -5,6 +5,7 @@
 //! is `http` or `https`: a host's answer never gives the app another scheme
 //! to open.
 
+pub(crate) mod releases;
 pub(crate) mod repository;
 
 /// Who the token belongs to.
