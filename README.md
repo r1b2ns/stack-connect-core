@@ -235,6 +235,32 @@ the iOS and Flutter apps, so none was added. The iOS app keeps its own Firebase 
 
 There is no FRB wrapper for them.
 
+**Code hosts.** `connect_code_host(host, account_id, store, debug_logger, audit_sink)` →
+`CodeHostProvider`, with its own error type (`CodeHostError`) for the same reason. GitHub
+(github.com and Enterprise Server) works today: the store holds `token` and, for an Enterprise
+Server, `baseUrl` (`https://host/api/v3`). GitLab and Azure DevOps have their place in the
+models and in `CodeHostCapability`, and are refused at connect until their adapters exist.
+
+| | |
+| --- | --- |
+| `supports(capability)` | what this host has beyond what every one does; a call for the rest is `CodeHostError::Unsupported` |
+| `repositories()` | the account's, by path, extras, stars, watching, search, contributors, forks, write access |
+| `history()` | branches, tags, commits, a commit and its diffs, pushes, tag creation |
+| `contents()` | directories, files (text, binary, too large), README |
+| `pipelines()` | runs, jobs (the ones not created yet included), the end of a failing log, re-run, cancel, start a workflow |
+| `deployments()` | deployments waiting for approval, approve and reject |
+| `pull_requests()` | lists, detail, files, reviewers, conversation, checks, reviews, comments, merge (rule bypass included) |
+| `issues()` | lists, detail with sub-issues, comments, create, edit, labels |
+| `releases()` | lists, by tag or id, create, generated notes |
+| `feed()` | activity feed, repository activity, inbox and its writes |
+| `settings()` | repository settings, one change at a time, branch rules |
+| `webhooks()` | list, create, update, delete, and keeping one webhook of the push relay in place |
+| Functions | `code_*`: diffs, run overview and progress, workflow inputs, task lists, tag names, version suggestions, release notes, webhook events per alert |
+
+The token goes to the account's own origin and nowhere else: redirects are followed by hand,
+a next page on another server ends the listing, and a CI log is downloaded from its signed URL
+without it. There is no FRB wrapper.
+
 ## Logging
 
 The host installs one process-wide, **redacted** log sink at startup:
@@ -244,12 +270,13 @@ The host installs one process-wide, **redacted** log sink at startup:
 writes and cleanups), `Info` (writes and their outcome, token retries) and `Debug`
 (one line per HTTP request, reads, paging). Targets name the area (`http`, `auth`,
 `googleplay`, `googleplay.users`, `googleplay.edits`, `googleplay.tracks`,
-`googleplay.reviews`, `googleplay.icons`, `appstore`, `firebase`, `pubsub`), so the host can map them to
+`googleplay.reviews`, `googleplay.icons`, `appstore`, `firebase`, `pubsub`, `codehost`), so the host can map them to
 logging categories.
 
 Every request logs its method, host and path (never the query), status and duration;
 a non-2xx adds the request id and a summary of the error body (Google's `code`,
-`status`, `message`, `details[]` reasons and types). Access tokens, `Authorization`
+`status`, `message`, `details[]` reasons and types). A code host's line names only the host,
+the method and the status: its URLs name private repositories. Access tokens, `Authorization`
 headers, private keys, JSON key contents and JWTs never reach the sink, and e-mails
 are masked (`d***@agency.example`). This is separate from `connect`'s opt-in
 `DebugLogger`, which prints unredacted cURLs for debugging. Full reference, examples
@@ -269,7 +296,7 @@ with a state and their size), status, timing, HTTP version, the `operation` that
 the call (`reviews.fetch_customer_reviews`, `google.oauth.token`, …), the `provider`,
 the `account_id`, and a credential hint with a JWT's `exp`. The host encrypts entries
 and masks secrets itself; the core logs none of it. Firebase and Pub/Sub entries arrive
-with their credentials already masked. Without a sink nothing is captured.
+with their credentials already masked, and so do those of the code hosts. Without a sink nothing is captured.
 The Flutter binding does not expose it. Entry fields, body states, credential hints and
 the full list of operation names: [docs/NETWORK_AUDIT.md](docs/NETWORK_AUDIT.md).
 
@@ -296,9 +323,9 @@ library with an Android and a JVM target:
 
 | Coordinates | Contents | JNA it brings |
 | --- | --- | --- |
-| `io.github.r1b2ns.stackconnect:stack-core:1.7.0` | the entry point: Gradle picks one of the two below per target | |
-| `…:stack-core-android:1.7.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
-| `…:stack-core-jvm:1.7.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
+| `io.github.r1b2ns.stackconnect:stack-core:1.8.0` | the entry point: Gradle picks one of the two below per target | |
+| `…:stack-core-android:1.8.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
+| `…:stack-core-jvm:1.8.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
 
 `just publish-kotlin` builds everything and publishes it to **`build/maven`** (gitignored).
 The version is `stackCoreVersion` in `bindings/kotlin/gradle.properties`; publishing the same
@@ -321,7 +348,7 @@ dependencyResolutionManagement {
 // build.gradle.kts of the module (Android + JVM targets only)
 kotlin {
     sourceSets {
-        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.7.0") }
+        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.8.0") }
     }
 }
 
@@ -397,6 +424,8 @@ crates/stack_core/                    # the core crate
                                       #   releases, release_change + track_writes (release management), users,
                                       #   store_page (icons from the public store page), error, timestamp, provider,
                                       #   normalize + stores (Stores category)
+    providers/codehost/               # code hosts: areas/ (traits + exported handles), github/ (the adapter),
+                                      #   model/, logic/ (no requests), http (token, redirects, paging, polling)
     providers/google/                 # shared by Firebase and Pub/Sub: client, scopes, GoogleApiError
     providers/firebase/               # projects, apps, remote_config/, analytics, messaging, app_distribution
     providers/pubsub.rs               # Pub/Sub topic + push subscription of Play revenue alerts
@@ -436,7 +465,7 @@ Rust toolchain **1.96.0** (pinned in `rust-toolchain.toml`). Recipes via [`just`
 
 ```bash
 just                       # list recipes
-just test                  # cargo test -p stack_core (1231 lib + 21 facade tests)
+just test                  # cargo test -p stack_core (1510 lib + 23 facade tests)
 just test-session-mode     # App Store Connect client tests on an Apple ID web session
 just build-xcframework     # Swift bindings + xcframework (macOS)
 just publish-kotlin        # Kotlin bindings (AAR + JVM jar) into build/maven
