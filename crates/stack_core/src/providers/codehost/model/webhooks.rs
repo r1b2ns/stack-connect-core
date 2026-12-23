@@ -107,6 +107,15 @@ fn alert_event_order(host: CodeHostKind) -> &'static [&'static str] {
     }
 }
 
+/// Every event `host`'s webhook can carry, in the order they are sent.
+#[cfg(test)]
+pub(crate) fn all_events(host: CodeHostKind) -> impl Iterator<Item = &'static str> {
+    base_events(host)
+        .iter()
+        .chain(alert_event_order(host))
+        .copied()
+}
+
 /// What `alert` needs besides the base; empty when the base carries it, or
 /// the host has no such event.
 fn alert_events(host: CodeHostKind, alert: CodeWebhookAlert) -> &'static [&'static str] {
@@ -239,11 +248,7 @@ mod tests {
     #[test]
     fn every_alert_is_every_event_of_the_host() {
         for host in HOSTS {
-            let expected: Vec<&str> = base_events(host)
-                .iter()
-                .chain(alert_event_order(host))
-                .copied()
-                .collect();
+            let expected: Vec<&str> = all_events(host).collect();
             assert_eq!(code_webhook_events(host, EVERY_ALERT.to_vec()), expected);
         }
     }

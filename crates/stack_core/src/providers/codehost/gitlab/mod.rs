@@ -22,7 +22,9 @@ use crate::ports::DebugLogger;
 
 mod contents;
 mod deployments;
+mod feed;
 mod history;
+mod inbox;
 mod issues;
 mod jobs;
 mod pipelines;
@@ -30,6 +32,7 @@ mod pull_requests;
 mod releases;
 mod repositories;
 mod review_writes;
+mod webhooks;
 
 /// The path of the API on every server.
 const API_PATH: &str = "/api/v4";
