@@ -22,7 +22,7 @@ pub fn code_organization_name(input: String) -> Option<String> {
 }
 
 /// [`code_organization_name`] as it was written.
-fn organization_in(input: &str) -> Option<String> {
+pub(crate) fn organization_in(input: &str) -> Option<String> {
     let input = input.trim().trim_matches('/');
     let address = if input.contains("://") {
         input.to_string()

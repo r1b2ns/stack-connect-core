@@ -7,7 +7,7 @@ use crate::providers::codehost::model::history::{
 use crate::providers::firebase::remote_config::line_diff::{self, TextDiffLineKind};
 
 /// The most bytes of a patch, or of one side of a diff, that are read.
-const MAX_BYTES: usize = 1_048_576;
+pub(crate) const MAX_BYTES: usize = 1_048_576;
 /// The most lines of one side of a diff that are compared.
 const MAX_LINES: usize = 10_000;
 const BINARY_SNIFF_BYTES: usize = 8_000;

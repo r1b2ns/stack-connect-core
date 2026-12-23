@@ -12,6 +12,8 @@
 
 mod adapter;
 pub(crate) mod areas;
+#[cfg(test)]
+pub(crate) mod azure;
 mod concurrency;
 pub(crate) mod date;
 pub(crate) mod error;

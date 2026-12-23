@@ -120,6 +120,12 @@ impl Route<'_> {
         self.mount().await;
     }
 
+    /// Answers with a web page. After [`Self::status`].
+    pub(crate) async fn page(mut self, body: &str) {
+        self.answer = self.answer.set_body_raw(body, "text/html; charset=utf-8");
+        self.mount().await;
+    }
+
     /// Answers without a body.
     pub(crate) async fn mount(self) {
         let Self {
