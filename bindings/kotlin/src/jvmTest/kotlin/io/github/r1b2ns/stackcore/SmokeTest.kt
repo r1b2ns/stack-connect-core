@@ -232,6 +232,19 @@ class SmokeTest {
         assertEquals(200u.toUByte(), error.version)
     }
 
+    // App Store Connect
+
+    @Test
+    fun `a version made without its scheduled date still compiles`() {
+        val version = AppStoreVersionInfo(
+            id = "ver-1", appId = "app-1", platform = "IOS", appStoreState = null, appVersionState = null,
+            versionString = "2.0.0", copyright = null, releaseType = "SCHEDULED", createdDate = null,
+        )
+        assertNull(version.earliestReleaseDate)
+        val date = "2026-03-10T09:00:00-07:00"
+        assertEquals(date, version.copy(earliestReleaseDate = date).earliestReleaseDate)
+    }
+
     // Firebase and Pub/Sub
 
     private fun firebaseStore() = MapCredentialStore(

@@ -117,6 +117,10 @@ pub struct AppStoreVersionInfo {
     pub copyright: Option<String>,
     pub release_type: Option<String>,
     pub created_date: Option<String>,
+    /// `earliestReleaseDate`: when a version with the release type `SCHEDULED`
+    /// goes on sale at the earliest. `None` when no date is set.
+    #[uniffi(default = None)]
+    pub earliest_release_date: Option<String>,
 }
 
 /// An App Store version's phased (staged) release. App Store Connect exposes

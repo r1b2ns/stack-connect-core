@@ -391,6 +391,7 @@ pub(crate) mod tests {
             copyright: None,
             release_type: None,
             created_date: None,
+            earliest_release_date: None,
         }
     }
 

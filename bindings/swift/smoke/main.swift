@@ -204,6 +204,15 @@ do {
     fail("unexpected error: \(error)")
 }
 
+// A version made without its scheduled date still compiles, as existing callers do.
+let scheduledVersion = AppStoreVersionInfo(
+    id: "ver-1", appId: "app-1", platform: "IOS", appStoreState: nil, appVersionState: nil,
+    versionString: "2.0.0", copyright: nil, releaseType: "SCHEDULED", createdDate: nil)
+guard scheduledVersion.earliestReleaseDate == nil else {
+    fail("a version without a scheduled date has one")
+}
+print("ok: AppStoreVersionInfo.earliestReleaseDate is optional to pass")
+
 // Firebase is additive for Swift: it connects, and its own typed error crosses.
 do {
     let firebase = try connectFirebase(

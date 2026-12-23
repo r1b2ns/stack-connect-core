@@ -562,6 +562,7 @@ mod tests {
             copyright: Some("2026 Acme".into()),
             release_type: Some("MANUAL".into()),
             created_date: Some("2026-12-01T10:00:00Z".into()),
+            earliest_release_date: None,
         }
     }
 

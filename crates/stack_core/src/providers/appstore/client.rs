@@ -451,6 +451,8 @@ struct AppStoreVersionResourceAttributes {
     release_type: Option<String>,
     #[serde(default)]
     created_date: Option<String>,
+    #[serde(default)]
+    earliest_release_date: Option<String>,
 }
 
 impl AppStoreVersionResource {
@@ -465,6 +467,7 @@ impl AppStoreVersionResource {
             copyright: self.attributes.copyright,
             release_type: self.attributes.release_type,
             created_date: self.attributes.created_date,
+            earliest_release_date: self.attributes.earliest_release_date,
         }
     }
 }
@@ -9353,7 +9356,18 @@ mod tests {
                             "appStoreState": "PREPARE_FOR_SUBMISSION",
                             "versionString": "1.5.0",
                             "releaseType": "AFTER_APPROVAL",
-                            "createdDate": "2026-02-02T00:00:00Z"
+                            "createdDate": "2026-02-02T00:00:00Z",
+                            "earliestReleaseDate": null
+                        }
+                    },
+                    {
+                        "type": "appStoreVersions",
+                        "id": "ver-3",
+                        "attributes": {
+                            "platform": "MAC_OS",
+                            "versionString": "1.5.0",
+                            "releaseType": "SCHEDULED",
+                            "earliestReleaseDate": "2026-03-10T09:00:00-07:00"
                         }
                     }
                 ]
@@ -9365,7 +9379,7 @@ mod tests {
             .fetch_versions("APP1", 20)
             .await
             .unwrap();
-        assert_eq!(versions.len(), 2);
+        assert_eq!(versions.len(), 3);
 
         let first = &versions[0];
         assert_eq!(first.id, "ver-1");
@@ -9385,6 +9399,15 @@ mod tests {
         assert_eq!(second.release_type.as_deref(), Some("AFTER_APPROVAL"));
         assert!(second.app_version_state.is_none());
         assert!(second.copyright.is_none());
+
+        // Absent, null and set.
+        assert!(first.earliest_release_date.is_none());
+        assert!(second.earliest_release_date.is_none());
+        assert_eq!(versions[2].release_type.as_deref(), Some("SCHEDULED"));
+        assert_eq!(
+            versions[2].earliest_release_date.as_deref(),
+            Some("2026-03-10T09:00:00-07:00")
+        );
     }
 
     #[tokio::test]

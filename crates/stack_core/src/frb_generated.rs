@@ -9507,6 +9507,7 @@ impl SseDecode for crate::domain::AppStoreVersionInfo {
         let mut var_copyright = <Option<String>>::sse_decode(deserializer);
         let mut var_releaseType = <Option<String>>::sse_decode(deserializer);
         let mut var_createdDate = <Option<String>>::sse_decode(deserializer);
+        let mut var_earliestReleaseDate = <Option<String>>::sse_decode(deserializer);
         return crate::domain::AppStoreVersionInfo {
             id: var_id,
             app_id: var_appId,
@@ -9517,6 +9518,7 @@ impl SseDecode for crate::domain::AppStoreVersionInfo {
             copyright: var_copyright,
             release_type: var_releaseType,
             created_date: var_createdDate,
+            earliest_release_date: var_earliestReleaseDate,
         };
     }
 }
@@ -13453,6 +13455,7 @@ impl flutter_rust_bridge::IntoDart for crate::domain::AppStoreVersionInfo {
             self.copyright.into_into_dart().into_dart(),
             self.release_type.into_into_dart().into_dart(),
             self.created_date.into_into_dart().into_dart(),
+            self.earliest_release_date.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -15705,6 +15708,7 @@ impl SseEncode for crate::domain::AppStoreVersionInfo {
         <Option<String>>::sse_encode(self.copyright, serializer);
         <Option<String>>::sse_encode(self.release_type, serializer);
         <Option<String>>::sse_encode(self.created_date, serializer);
+        <Option<String>>::sse_encode(self.earliest_release_date, serializer);
     }
 }
 

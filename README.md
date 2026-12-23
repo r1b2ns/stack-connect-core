@@ -29,7 +29,7 @@ each as an `async` sub-object off `Provider`:
 | --- | --- |
 | `Apps` | list apps (`GET /v1/apps`, `links.next` pagination) |
 | `Reviews` | customer reviews (paged) + reply/delete + review submissions |
-| `AppStoreVersions` | versions read + create/update/delete; App Review details read + create/update |
+| `AppStoreVersions` | versions read (the date of a scheduled release included) + create/update/delete; App Review details read + create/update |
 | `Builds` | enriched read + page/group/detail/current + lifecycle/relationship writes |
 | `BetaGroups` | groups + testers read/write, tester count, resend invite |
 | `BetaBuildLocalizations` | per-build "What to Test" read/write |
