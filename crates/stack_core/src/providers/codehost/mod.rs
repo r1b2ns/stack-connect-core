@@ -11,6 +11,7 @@
 //! - [`http`]: authentication, redirects, status mapping, paging, polling.
 
 pub(crate) mod areas;
+mod concurrency;
 pub(crate) mod date;
 pub(crate) mod error;
 pub(crate) mod github;

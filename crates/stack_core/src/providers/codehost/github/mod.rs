@@ -14,6 +14,7 @@ use super::model::repository::CodeHostRepository;
 use crate::error::StackError;
 use crate::ports::DebugLogger;
 
+mod history;
 mod releases;
 mod repositories;
 
@@ -84,6 +85,13 @@ fn next_cursor(answer: &Answer, page: u32) -> Option<String> {
     answer
         .has_next_page()
         .then(|| page.saturating_add(1).to_string())
+}
+
+/// `web_url` + `path`, when the repository has a web page. `path` holds names
+/// (a branch, a tag): its segments are encoded.
+fn page_url(web_url: Option<&str>, path: &str) -> Option<String> {
+    super::model::web_url(web_url)
+        .map(|base| format!("{}/{}", base.trim_end_matches('/'), segments(path)))
 }
 
 /// A person, a team or an app, by login.

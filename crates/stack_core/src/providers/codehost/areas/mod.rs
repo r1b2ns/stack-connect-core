@@ -8,13 +8,20 @@
 use super::error::{CodeHostError, Result};
 use super::kind::CodeHostCapability;
 
+pub(crate) mod history;
 pub(crate) mod releases;
 pub(crate) mod repositories;
 
 /// A whole adapter: every area of one host.
-pub(crate) trait CodeHostApi: repositories::RepositoriesApi + releases::ReleasesApi {}
+pub(crate) trait CodeHostApi:
+    repositories::RepositoriesApi + history::HistoryApi + releases::ReleasesApi
+{
+}
 
-impl<T> CodeHostApi for T where T: repositories::RepositoriesApi + releases::ReleasesApi {}
+impl<T> CodeHostApi for T where
+    T: repositories::RepositoriesApi + history::HistoryApi + releases::ReleasesApi
+{
+}
 
 /// What a method answers on a host without it.
 fn unsupported<T>(capability: CodeHostCapability) -> Result<T> {

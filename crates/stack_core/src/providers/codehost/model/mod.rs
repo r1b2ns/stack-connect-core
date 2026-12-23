@@ -5,6 +5,7 @@
 //! is `http` or `https`: a host's answer never gives the app another scheme
 //! to open.
 
+pub(crate) mod history;
 pub(crate) mod releases;
 pub(crate) mod repository;
 
@@ -17,6 +18,21 @@ pub struct CodeHostUser {
     /// The identity id on Azure DevOps (what a pull request's reviewers are
     /// keyed by), the numeric user id on GitLab; `None` on GitHub.
     pub id: Option<String>,
+}
+
+impl CodeHostUser {
+    /// Whether `name` is this user's login, display name or id, ignoring case.
+    pub(crate) fn is_named(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        [
+            Some(&self.login),
+            self.display_name.as_ref(),
+            self.id.as_ref(),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|key| !key.is_empty() && key.to_lowercase() == name)
+    }
 }
 
 /// `raw` when it is an `http` or `https` URL with a host, else `None`: the
@@ -34,6 +50,21 @@ pub(crate) fn non_blank(text: Option<&str>) -> Option<String> {
     text.map(str::trim)
         .filter(|text| !text.is_empty())
         .map(str::to_string)
+}
+
+/// The first line of `message`.
+pub(crate) fn first_line(message: &str) -> String {
+    message
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_string()
+}
+
+/// `count` as the records carry it.
+pub(crate) fn count(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -56,5 +87,16 @@ mod tests {
             assert_eq!(web_url(Some(raw)).as_deref(), Some(raw));
         }
         assert_eq!(web_url(None), None);
+    }
+
+    #[test]
+    fn a_user_is_known_by_any_of_its_names() {
+        let user = CodeHostUser {
+            login: "Ana-Lima".into(),
+            display_name: Some("Ana Lima".into()),
+            id: None,
+        };
+        assert!(user.is_named("ana-lima") && user.is_named("ANA LIMA"));
+        assert!(!user.is_named("ana") && !user.is_named(""));
     }
 }

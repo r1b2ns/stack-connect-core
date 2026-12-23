@@ -112,10 +112,25 @@ pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::codehost::areas::history::CodeHostHistory;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
 pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, CodeHostKind};
+pub use providers::codehost::logic::diffs::{
+    code_contents_diff, code_file_diff, code_unified_diff,
+};
+pub use providers::codehost::logic::tags::{code_tag_name_issue, CodeTagNameIssue};
+pub use providers::codehost::logic::versions::{
+    code_previous_tag, code_release_notes, code_version_suggestions, CodeVersionBump,
+    CodeVersionSuggestion, CodeVersionSuggestions,
+};
+pub use providers::codehost::model::history::{
+    code_branch_is_authored_by, CodeBranch, CodeCommit, CodeCommitDetail, CodeCommitPage, CodeDiff,
+    CodeDiffHunk, CodeDiffLine, CodeDiffLineKind, CodeFileChange, CodeFileChangeKind,
+    CodeFileChangePage, CodePushDetail, CodePushReference, CodeRef, CodeRefKind, CodeTag,
+    CodeTagDraft,
+};
 pub use providers::codehost::model::releases::{
     CodeRelease, CodeReleaseAsset, CodeReleaseDraft, CodeReleaseLink, CodeReleaseLinkKind,
     CodeReleaseNotesRequest, CodeReleasePage,

@@ -72,3 +72,14 @@ fn cursors_are_page_numbers() {
         assert_eq!(page_number(Some(odd)), 1, "{odd}");
     }
 }
+
+#[test]
+fn pages_encode_names_and_need_a_web_address() {
+    let page = |web, path| page_url(web, path);
+    assert_eq!(
+        page(Some("https://example.com/a/b/"), "tree/feature/new thing"),
+        Some("https://example.com/a/b/tree/feature/new%20thing".into())
+    );
+    assert_eq!(page(None, "tree/main"), None);
+    assert_eq!(page(Some("javascript:alert(1)"), "tree/main"), None);
+}

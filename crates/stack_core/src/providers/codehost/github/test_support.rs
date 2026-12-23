@@ -8,6 +8,7 @@ use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 use super::GitHub;
 use crate::providers::codehost::model::repository::testing;
 use crate::providers::codehost::model::repository::CodeHostRepository;
+use crate::providers::codehost::model::CodeHostUser;
 
 pub(crate) const TOKEN: &str = "ghp_test_token";
 
@@ -162,6 +163,14 @@ pub(crate) fn body(request: &Request) -> serde_json::Value {
 /// `octocat/hello`, on `main`, with its pages at `https://example.com`.
 pub(crate) fn repository() -> CodeHostRepository {
     testing::repository("octocat/hello")
+}
+
+pub(crate) fn user(login: &str) -> CodeHostUser {
+    CodeHostUser {
+        login: login.into(),
+        display_name: None,
+        id: None,
+    }
 }
 
 pub(crate) fn ms(date: &str) -> Option<i64> {
