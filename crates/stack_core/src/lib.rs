@@ -130,6 +130,9 @@ pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, 
 pub use providers::codehost::logic::diffs::{
     code_contents_diff, code_file_diff, code_unified_diff,
 };
+pub use providers::codehost::logic::instance_address::{
+    code_instance_address, CodeInstanceAddress,
+};
 pub use providers::codehost::logic::issues::{code_issue_filters, code_issue_matches};
 pub use providers::codehost::logic::log_excerpt::code_log_excerpt;
 pub use providers::codehost::logic::runs::{

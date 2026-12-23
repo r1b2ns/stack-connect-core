@@ -2,6 +2,7 @@
 //! any request.
 
 pub(crate) mod diffs;
+pub(crate) mod instance_address;
 pub(crate) mod issues;
 pub(crate) mod log_excerpt;
 pub(crate) mod natural_order;
