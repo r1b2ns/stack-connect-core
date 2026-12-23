@@ -29,6 +29,7 @@ use crate::ports::DebugLogger;
 
 mod builds;
 mod contents;
+mod deployments;
 mod history;
 mod pipelines;
 mod repositories;

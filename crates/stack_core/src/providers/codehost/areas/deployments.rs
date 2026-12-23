@@ -1,5 +1,5 @@
 //! Deployments that wait for a person: by environment on GitHub, one by one
-//! on GitLab.
+//! on GitLab, as an approval of the pipeline on Azure DevOps.
 
 use std::sync::Arc;
 
@@ -66,6 +66,16 @@ pub(crate) trait DeploymentsApi: Send + Sync {
 
     async fn play_job(&self, _repository: &CodeHostRepository, _job_id: &str) -> Result<()> {
         unsupported(CodeHostCapability::DeploymentApprovals)
+    }
+
+    async fn decide_pipeline_approval(
+        &self,
+        _project_id: &str,
+        _approval_id: &str,
+        _decision: CodeDeploymentDecision,
+        _comment: &str,
+    ) -> Result<()> {
+        unsupported(CodeHostCapability::PipelineApprovals)
     }
 }
 
@@ -278,6 +288,31 @@ impl CodeHostDeployments {
             .run(
                 "code_deployments.play_job",
                 self.api.play_job(&repository, &job_id),
+            )
+            .await
+    }
+
+    /// Answers an approval a pipeline waits for. `project_id` and
+    /// `approval_id` are those the approval's own event names.
+    ///
+    /// # Errors
+    /// [`CodeHostError::Unsupported`] except on Azure DevOps,
+    /// [`CodeHostError::SelfApprovalNotAllowed`] for a run the person started,
+    /// [`CodeHostError::NotAnApprover`] and [`CodeHostError::MissingScope`]
+    /// when they may not answer, [`CodeHostError::Rejected`] when it no longer
+    /// waits.
+    pub async fn decide_pipeline_approval(
+        &self,
+        project_id: String,
+        approval_id: String,
+        decision: CodeDeploymentDecision,
+        comment: String,
+    ) -> Result<(), CodeHostError> {
+        self.audit
+            .run(
+                "code_deployments.decide_pipeline_approval",
+                self.api
+                    .decide_pipeline_approval(&project_id, &approval_id, decision, &comment),
             )
             .await
     }
