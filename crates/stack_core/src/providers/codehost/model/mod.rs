@@ -6,6 +6,7 @@
 //! to open.
 
 pub(crate) mod content;
+pub(crate) mod feed;
 pub(crate) mod history;
 pub(crate) mod issues;
 pub(crate) mod pipelines;

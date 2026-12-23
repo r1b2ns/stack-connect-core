@@ -114,6 +114,7 @@ pub use ports::{
 };
 pub use providers::codehost::areas::contents::CodeHostContents;
 pub use providers::codehost::areas::deployments::CodeHostDeployments;
+pub use providers::codehost::areas::feed::CodeHostFeed;
 pub use providers::codehost::areas::history::CodeHostHistory;
 pub use providers::codehost::areas::issues::CodeHostIssues;
 pub use providers::codehost::areas::pipelines::CodeHostPipelines;
@@ -144,6 +145,10 @@ pub use providers::codehost::logic::workflow_inputs::{
 };
 pub use providers::codehost::model::content::{
     CodeFileBody, CodeFileContent, CodeReadme, CodeTreeEntry, CodeTreeEntryKind,
+};
+pub use providers::codehost::model::feed::{
+    CodeActivityEvent, CodeActivityKind, CodeFeedCategory, CodeFeedEvent, CodeFeedEventKind,
+    CodeFeedTarget, CodeInboxFilter, CodeInboxItem, CodeInboxReason, CodeInboxSubjectKind,
 };
 pub use providers::codehost::model::history::{
     code_branch_is_authored_by, CodeBranch, CodeCommit, CodeCommitDetail, CodeCommitPage, CodeDiff,

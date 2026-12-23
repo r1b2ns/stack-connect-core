@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Mutex;
 
 use serde_json::json;
@@ -362,6 +363,50 @@ fn names_are_encoded_and_never_reach_another_resource() {
         // An encoded "%2e%2e" is a name like any other.
         assert_eq!(result.is_err(), bad != "%2e%2e", "{bad:?}");
     }
+}
+
+// MARK: - Polled reads
+
+fn stepping(client: &mut CodeHostHttp) -> Arc<AtomicI64> {
+    let now = Arc::new(AtomicI64::new(NOW_MS));
+    let clock = now.clone();
+    client.set_clock(Arc::new(move || clock.load(Ordering::Relaxed)));
+    now
+}
+
+#[tokio::test]
+async fn a_polled_read_waits_the_interval_and_revalidates() {
+    let server = MockServer::start().await;
+    Mock::given(has_header("if-none-match", "W/\"abc\""))
+        .respond_with(ResponseTemplate::new(304).insert_header("x-poll-interval", "120"))
+        .mount(&server)
+        .await;
+    let first = ResponseTemplate::new(200)
+        .set_body_string("[1]")
+        .insert_header("etag", "W/\"abc\"")
+        .insert_header("x-poll-interval", "60");
+    answers(&server, "GET", "/feed", first).await;
+    let mut client = client(&server.uri(), None);
+    let now = stepping(&mut client);
+    // Seconds since the last read, and the calls made in all.
+    for (seconds, calls) in [(0, 1), (59, 1), (1, 2), (119, 2), (1, 3)] {
+        now.fetch_add(seconds * 1_000, Ordering::Relaxed);
+        let items: Vec<i32> = client.get_polled(url(&client, "/feed")).await.unwrap();
+        assert_eq!(items, [1]);
+        assert_eq!(received(&server).await, calls, "after {seconds} s");
+    }
+}
+
+#[tokio::test]
+async fn a_failed_polled_read_is_not_kept() {
+    let server = MockServer::start().await;
+    answers(&server, "GET", "/feed", ResponseTemplate::new(500)).await;
+    let client = client(&server.uri(), None);
+    for _ in 0..2 {
+        let result = client.get_polled::<Vec<i32>>(url(&client, "/feed")).await;
+        assert_eq!(result, Err(CodeHostError::Server { status: 500 }));
+    }
+    assert_eq!(received(&server).await, 2);
 }
 
 // MARK: - Logs

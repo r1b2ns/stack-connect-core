@@ -26,6 +26,24 @@ fn a_token_that_is_no_header_value_is_refused() {
     assert!(matches!(result, Err(StackError::InvalidCredentials { .. })));
 }
 
+#[test]
+fn an_enterprise_server_has_its_pages_next_to_its_api() {
+    for (base, web) in [
+        (DEFAULT_BASE_URL, DEFAULT_WEB_URL),
+        (
+            "https://github.example.com/api/v3",
+            "https://github.example.com",
+        ),
+        (
+            "https://github.example.com:8443/api/v3/",
+            "https://github.example.com:8443",
+        ),
+    ] {
+        let github = GitHub::new(TOKEN, base.parse().unwrap(), None).unwrap();
+        assert_eq!(github.web_base(), web, "{base}");
+    }
+}
+
 #[tokio::test]
 async fn an_enterprise_server_is_asked_under_its_api_path() {
     let host = Host::start().await;

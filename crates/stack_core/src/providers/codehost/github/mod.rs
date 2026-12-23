@@ -20,7 +20,9 @@ use workflow_jobs::WorkflowJobsCache;
 
 mod contents;
 mod deployments;
+mod feed;
 mod history;
+mod inbox;
 mod issues;
 mod merge;
 mod pipelines;
@@ -31,6 +33,7 @@ mod workflow_jobs;
 
 /// The REST API of github.com.
 pub(crate) const DEFAULT_BASE_URL: &str = "https://api.github.com";
+const DEFAULT_WEB_URL: &str = "https://github.com";
 const ACCEPT_JSON: &str = "application/vnd.github+json";
 const API_VERSION: &str = "2022-11-28";
 /// The path of the REST API on a GitHub Enterprise Server.
@@ -108,6 +111,20 @@ impl GitHub {
     ) -> Result<Url> {
         let full_path = segments(&repository.full_path);
         self.http.url(&format!("/repos/{full_path}{path}"), query)
+    }
+
+    /// Where the pages of this server are: `https://github.com`, or the
+    /// Enterprise Server itself (`https://host/api/v3` is at `https://host`).
+    fn web_base(&self) -> String {
+        let base = self.http.base();
+        if base.host_str() == Some("api.github.com") {
+            return DEFAULT_WEB_URL.to_string();
+        }
+        let text = base.as_str();
+        text.find(ENTERPRISE_API_PATH)
+            .map_or(text, |end| &text[..end])
+            .trim_end_matches('/')
+            .to_string()
     }
 }
 

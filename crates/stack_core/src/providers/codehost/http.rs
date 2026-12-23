@@ -7,7 +7,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use percent_encoding::{utf8_percent_encode, AsciiSet, CONTROLS};
 use reqwest::header::{
-    HeaderMap, HeaderName, HeaderValue, ACCEPT_ENCODING, CONTENT_TYPE, LINK, LOCATION, RETRY_AFTER,
+    HeaderMap, HeaderName, HeaderValue, ACCEPT_ENCODING, CONTENT_TYPE, ETAG, IF_NONE_MATCH, LINK,
+    LOCATION, RETRY_AFTER,
 };
 use reqwest::{Method, StatusCode, Url};
 use serde::de::DeserializeOwned;
@@ -15,6 +16,7 @@ use serde_json::Value;
 
 use super::error::{CodeHostError, Result};
 use super::kind::CodeHostKind;
+use super::polling::{PolledAnswer, PollingCache};
 use crate::audit;
 use crate::audit::types::NetworkAuditCredentialKind;
 use crate::error::StackError;
@@ -145,6 +147,7 @@ pub(crate) struct CodeHostHttp {
     base: Url,
     headers: HeaderMap,
     debug_logger: Option<Arc<dyn DebugLogger>>,
+    polling: PollingCache,
     clock: Clock,
 }
 
@@ -174,6 +177,7 @@ impl CodeHostHttp {
             headers,
             debug_logger: debug_logger
                 .map(|inner| Arc::new(CodeHostRedactingLogger::new(inner)) as Arc<dyn DebugLogger>),
+            polling: PollingCache::default(),
             clock: Arc::new(system_clock),
         })
     }
@@ -276,6 +280,51 @@ impl CodeHostHttp {
             )
         });
         None
+    }
+
+    /// `GET url` for a feed the host asks to poll politely: before the last
+    /// answer's `X-Poll-Interval` has passed, that answer again without a
+    /// call; after it, a conditional request (a 304 costs no rate limit).
+    pub(crate) async fn get_polled<T: DeserializeOwned>(&self, url: Url) -> Result<T> {
+        let now = self.now_ms();
+        let key = url.to_string();
+        let cached = self.polling.get(&key);
+        if let Some(cached) = cached.as_ref().filter(|cached| cached.is_fresh(now)) {
+            return decode(&cached.body);
+        }
+        let mut headers = HeaderMap::new();
+        if let Some(etag) = cached.as_ref().and_then(|cached| cached.etag.clone()) {
+            headers.insert(IF_NONE_MATCH, etag);
+        }
+        let reply = self.exchange_with(Method::GET, url, None, headers).await?;
+        let interval = header(&reply.headers, "x-poll-interval")
+            .and_then(|value| value.trim().parse::<i64>().ok())
+            .filter(|seconds| *seconds > 0);
+        if let (StatusCode::NOT_MODIFIED, Some(mut cached)) = (reply.status, cached) {
+            cached.fetched_at_ms = now;
+            cached.interval_secs = interval.or(cached.interval_secs);
+            let answer = decode(&cached.body);
+            self.polling.put(key, cached);
+            return answer;
+        }
+        let answer = self.check(reply)?;
+        let decoded = answer.json()?;
+        self.polling.put(
+            key,
+            PolledAnswer {
+                etag: answer.headers.get(ETAG).cloned(),
+                body: answer.body,
+                interval_secs: interval,
+                fetched_at_ms: now,
+            },
+        );
+        Ok(decoded)
+    }
+
+    /// Forgets every polled answer: a write changed what the next read
+    /// returns.
+    pub(crate) fn forget_polled(&self) {
+        self.polling.clear();
     }
 
     // MARK: - Writes

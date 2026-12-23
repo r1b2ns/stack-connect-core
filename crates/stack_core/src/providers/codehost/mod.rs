@@ -19,4 +19,5 @@ pub(crate) mod http;
 pub(crate) mod kind;
 pub(crate) mod logic;
 pub(crate) mod model;
+pub(crate) mod polling;
 pub(crate) mod provider;
