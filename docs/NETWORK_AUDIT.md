@@ -2,10 +2,9 @@
 
 The core can hand the host a structured record of **every HTTP exchange it
 performs**: App Store Connect API calls, the Apple ID web session (sign-in,
-olympus, iris, Developer Portal), Google Play, Firebase, Pub/Sub and Google
-OAuth. The host stores
-and displays them (StackConnect's *Network Audit* module); the core keeps
-nothing. This page covers the sink, the entry, the hints (operation, provider,
+olympus, iris, Developer Portal), Google Play, Firebase, Pub/Sub, Google OAuth
+and GitHub. The host stores and displays them (StackConnect's *Network Audit*
+module); the core keeps nothing. This page covers the sink, the entry, the hints (operation, provider,
 credential) and the operation names.
 
 ## Three sinks, three purposes
@@ -14,7 +13,7 @@ credential) and the operation names.
 | --- | --- | --- | --- |
 | Injected with | `audit_sink` of `connect`, `connect_with_access_token`, `connect_with_apple_session`, `AppleIdSignIn(…)` | `set_core_logger`, process-wide | `debug_logger` of the `connect*` functions |
 | Content | one structured `NetworkAuditEntry` per exchange | one redacted text line per event | runnable cURL + pretty JSON |
-| Secrets | **raw**: the host encrypts at rest and masks. Firebase and Pub/Sub entries arrive with tokens, keys, push endpoints and download links already masked | never | verbatim (some redacted) |
+| Secrets | **raw**: the host encrypts at rest and masks. Firebase and Pub/Sub entries arrive with tokens, keys, push endpoints and download links already masked, and code host entries with the token, webhook secrets and signed URLs masked | never | verbatim (some redacted) |
 
 They are independent: none feeds, changes or requires another.
 
@@ -76,9 +75,9 @@ unaudited. Adding it there means an FRB-side buffer like the debug logger's
 | `duration_ms` (`durationMs`) | until the response was read (or the failure) |
 | `attempt` | `1`; a retry of the same call is `2` (Google Play retries once on a 401 with a service account) |
 | `operation`, `parent_operation` (`parentOperation`) | why the call happened (see below) |
-| `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (Firebase, Remote Config, Analytics, FCM, App Distribution), `other` (Pub/Sub) |
+| `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (Firebase, Remote Config, Analytics, FCM, App Distribution), `other` (Pub/Sub and the code hosts: `operation` starts with `code_`) |
 | `account_id` (`accountId`) | the host's account id; `nil` during an Apple ID sign-in |
-| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated` |
+| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated`. A code host's token is sent as `Authorization: Bearer` too and shows as `googleAccessToken`; the download of a CI log from its signed URL is `unauthenticated` |
 | `token_expires_at_ms` (`tokenExpiresAtMs`) | the `exp` of a JWT credential (App Store Connect bearer, OAuth assertion), in Unix **ms**; `nil` for opaque tokens |
 | `method`, `url` | the full URL, query included |
 | `http_version` (`httpVersion`) | `HTTP/1.1`, `HTTP/2.0`; `nil` without a response |
@@ -166,6 +165,23 @@ Firebase and Pub/Sub handles:
 | `cloud_messaging` | `cloud_messaging.send`, `cloud_messaging.fetch_delivery_data` |
 | `app_distribution` | `app_distribution.fetch_releases` |
 | `pubsub` | `pubsub.create_topic`, `pubsub.grant_play_publisher`, `pubsub.upsert_push_subscription`, `pubsub.delete_subscription` |
+
+Code host handles:
+
+| Handle | Operations |
+| --- | --- |
+| `code_host` | `code_host.current_user` |
+| `code_repositories` | `code_repositories.list`, `code_repositories.find`, `code_repositories.write_access`, `code_repositories.extras`, `code_repositories.starred`, `code_repositories.set_starred`, `code_repositories.watched`, `code_repositories.set_watching`, `code_repositories.search`, `code_repositories.contributors`, `code_repositories.fork_destinations`, `code_repositories.fork`, `code_repositories.fork_readiness`, `code_repositories.wait_for_fork` |
+| `code_history` | `code_history.branches`, `code_history.tags`, `code_history.commits`, `code_history.commits_between`, `code_history.commit`, `code_history.commit_file_diff`, `code_history.push_detail`, `code_history.create_tag` |
+| `code_contents` | `code_contents.directory`, `code_contents.file`, `code_contents.file_bytes`, `code_contents.readme` |
+| `code_pipelines` | `code_pipelines.latest_run`, `code_pipelines.runs`, `code_pipelines.recent_runs`, `code_pipelines.run`, `code_pipelines.jobs`, `code_pipelines.failing_log`, `code_pipelines.commit_statuses`, `code_pipelines.rerun_failed_jobs`, `code_pipelines.rerun`, `code_pipelines.cancel`, `code_pipelines.workflows`, `code_pipelines.dispatch` |
+| `code_deployments` | `code_deployments.pending`, `code_deployments.review` |
+| `code_pull_requests` | `code_pull_requests.open`, `code_pull_requests.open_count`, `code_pull_requests.recently_closed`, `code_pull_requests.detail`, `code_pull_requests.changed_files`, `code_pull_requests.file_diff`, `code_pull_requests.reviewers`, `code_pull_requests.conversation`, `code_pull_requests.checks`, `code_pull_requests.review_summaries`, `code_pull_requests.comments_since`, `code_pull_requests.submit_review`, `code_pull_requests.add_line_comment`, `code_pull_requests.reply`, `code_pull_requests.add_comment`, `code_pull_requests.merge` |
+| `code_issues` | `code_issues.list`, `code_issues.detail`, `code_issues.comments`, `code_issues.create`, `code_issues.edit`, `code_issues.add_comment`, `code_issues.labels` |
+| `code_releases` | `code_releases.list`, `code_releases.by_tag`, `code_releases.by_id`, `code_releases.create`, `code_releases.generate_notes`, `code_releases.milestones` |
+| `code_feed` | `code_feed.activity`, `code_feed.repository_activity`, `code_feed.inbox`, `code_feed.mark_read`, `code_feed.mark_all_read`, `code_feed.mute` |
+| `code_settings` | `code_settings.read`, `code_settings.apply`, `code_settings.branch_rules`, `code_settings.save_branch_rules`, `code_settings.remove_branch_rules` |
+| `code_webhooks` | `code_webhooks.list`, `code_webhooks.create`, `code_webhooks.update`, `code_webhooks.update_events`, `code_webhooks.delete`, `code_webhooks.ensure`, `code_webhooks.align_events`, `code_webhooks.remove_by_url` |
 
 Capability handles:
 

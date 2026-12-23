@@ -2,8 +2,10 @@
 //!
 //! A multi-service hub: each external service is a plugin implementing a uniform
 //! contract. App Store Connect and Google Play (apps, reviews, app details, store
-//! listings, tracks, app icons) are plugins of that contract; Firebase has its
-//! own object ([`FirebaseProvider`]). AWS and GitHub may follow. The UniFFI facade exposes a stable surface — `available_services`, `credential_schema`, `connect` →
+//! listings, tracks, app icons) are plugins of that contract; Firebase
+//! ([`FirebaseProvider`]), Pub/Sub ([`GooglePubSub`]) and the code hosts
+//! ([`CodeHostProvider`]) have objects of their own. The UniFFI facade exposes
+//! a stable surface — `available_services`, `credential_schema`, `connect` →
 //! `Provider` — that does not change as plugins are added. Consumed natively by
 //! iOS via UniFFI and by the Flutter apps via flutter_rust_bridge (`frb`
 //! feature).

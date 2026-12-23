@@ -13,7 +13,7 @@ logged.
 | Installed with | `set_core_logger(logger, min_level)`, once, process-wide | `connect(…, debug_logger)`, `connect_with_access_token(…, debug_logger)` or `connect_with_apple_session(…, debug_logger)`, per provider |
 | Meant for | production builds, support, "what happened?" | a developer at a debugger |
 | Content | one redacted line per event, leveled, with a target | runnable cURL + full pretty-printed JSON responses |
-| Secrets | **never**: tokens, keys and JWTs removed, e-mails masked | **verbatim** (`Authorization: Bearer …`, the signed JWT assertion), except a host-supplied token's `Authorization` header and an Apple ID session's cookies, CSRF tokens and sign-in headers, which are redacted. Firebase and Pub/Sub traces are always redacted (tokens, keys, push endpoints, download links) |
+| Secrets | **never**: tokens, keys and JWTs removed, e-mails masked | **verbatim** (`Authorization: Bearer …`, the signed JWT assertion), except a host-supplied token's `Authorization` header and an Apple ID session's cookies, CSRF tokens and sign-in headers, which are redacted. Firebase and Pub/Sub traces are always redacted (tokens, keys, push endpoints, download links), and so are code host traces (the token, webhook secrets, signed URLs); a CI log is traced by its size only |
 
 They are independent: installing one does not install the other. Keep
 `DebugLogger` behind a debug launch flag; `CoreLogger` is safe to leave on.
@@ -111,17 +111,20 @@ The Dart (FRB) binding does not expose this sink yet.
 | `appstore` | App Store Connect review-submission decisions |
 | `firebase` | Firebase, Remote Config, Google Analytics, Cloud Messaging and App Distribution calls |
 | `pubsub` | Pub/Sub topics and subscriptions |
+| `codehost` | GitHub: refused redirects and next pages, what was left undone after a write. Never a repository, a branch or the host's message |
 
 ## Line formats
 
 HTTP (`http`): method, host and percent-decoded path, **never the query**,
 status and duration. A non-2xx line adds the response's request id when the
-server sends one (`x-request-id`, `x-goog-request-id`, `x-apple-request-uuid`,
-`x-cloud-trace-context`) and a summary of the error body:
+server sends one (`x-github-request-id`, `x-request-id`, `x-goog-request-id`,
+`x-apple-request-uuid`, `x-cloud-trace-context`) and a summary of the error body:
 
 - Google (AIP-193): `google error: code=… status=… message="…" details=[ErrorInfo reason=… domain=…; …] reasons=[…]`
   (`details[].@type` short name with its `reason`/`domain`, legacy
   `errors[].reason`);
+- code hosts: **no host, path or error body**, which name private repositories. The line is
+  `github GET → 404 Not Found (112 ms) [x-github-request-id: …]`;
 - Google OAuth: `oauth error: invalid_grant (…)`;
 - App Store Connect: `api errors: [status="…" code="…" title="…" detail="…"; …]`;
 - anything else: `body (N bytes): <first 200 characters>` (an HTML page read

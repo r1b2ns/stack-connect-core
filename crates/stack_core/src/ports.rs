@@ -48,7 +48,8 @@ pub trait BlobStore: Send + Sync {
 /// One exception: a provider built by
 /// [`crate::facade::connect_with_access_token`] redacts the `Authorization`
 /// header (`Bearer [redacted]`), since that token is the user's own
-/// credential supplied by the host ([`AccessTokenProvider`]).
+/// credential supplied by the host ([`AccessTokenProvider`]). Firebase,
+/// Pub/Sub and code host traces are always redacted.
 #[uniffi::export(with_foreign)]
 pub trait DebugLogger: Send + Sync {
     /// Emits one already-formatted, possibly multi-line debug message.
@@ -70,8 +71,8 @@ pub trait DebugLogger: Send + Sync {
 /// are **raw**: credentials (bearer tokens, OAuth assertions and the access
 /// tokens in their responses, CSRF tokens, `Set-Cookie`) appear verbatim, so
 /// the host must keep them encrypted at rest and mask them itself. The core
-/// logs none of it. Firebase and Pub/Sub entries are the exception: their
-/// credentials are masked before they get here.
+/// logs none of it. Firebase, Pub/Sub and code host entries are the exception:
+/// their credentials are masked before they get here.
 ///
 /// Both methods are called synchronously on whichever thread the core is
 /// running: implement them as a cheap, non-blocking hand-off (e.g. append to
