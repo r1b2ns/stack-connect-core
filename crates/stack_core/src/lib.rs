@@ -196,7 +196,8 @@ pub use providers::codehost::model::repository::{
     CodeHostWriteAccess, CodeRepositoryExtras, CodeRepositorySearchSort, CodeRepositoryVisibility,
 };
 pub use providers::codehost::model::settings::{
-    code_settings_applying, git_hub_merge_settings_normalized, CodeBranchRules, CodeHostSettings,
+    code_settings_applying, git_hub_merge_settings_normalized, AzureBranchPolicies,
+    AzureBranchPolicyCount, AzureBuildPolicy, AzureSettings, CodeBranchRules, CodeHostSettings,
     CodeRepositorySettings, CodeSettingChange, CodeSettingFlag, CodeSettingFlagValue,
     CodeSettingsAccess, CodeSettingsPermission, GitHubBranchProtection, GitHubMergeMessage,
     GitHubMergeSettings, GitHubMergeTitle, GitHubPushRestrictions, GitHubSettings,

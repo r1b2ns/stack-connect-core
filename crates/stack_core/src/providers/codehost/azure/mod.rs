@@ -41,6 +41,7 @@ mod pull_requests;
 mod releases;
 mod repositories;
 mod review_writes;
+mod settings;
 mod threads;
 mod timeline;
 mod work_items;
@@ -296,6 +297,10 @@ fn full_ref(reference: &CodeRef) -> String {
         CodeRefKind::Tag => TAG_REF,
     };
     format!("{prefix}{}", reference.name)
+}
+
+fn branch_ref(branch: &str) -> String {
+    format!("{BRANCH_REF}{branch}")
 }
 
 /// `name` without `refs/heads/`.

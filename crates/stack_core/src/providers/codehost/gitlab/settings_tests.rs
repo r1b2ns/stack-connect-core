@@ -23,7 +23,7 @@ async fn has_scopes(host: &Host, scopes: &str) {
 fn gitlab_settings(settings: &CodeRepositorySettings) -> &GitLabSettings {
     match &settings.host_settings {
         CodeHostSettings::GitLab { settings } => settings,
-        CodeHostSettings::GitHub { .. } => panic!("another host's settings"),
+        _ => panic!("another host's settings"),
     }
 }
 

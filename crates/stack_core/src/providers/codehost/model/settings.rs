@@ -106,6 +106,7 @@ pub struct CodeRepositorySettings {
 pub enum CodeHostSettings {
     GitHub { settings: GitHubSettings },
     GitLab { settings: GitLabSettings },
+    AzureDevOps { settings: AzureSettings },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -351,11 +352,104 @@ pub struct GitLabProtectedBranch {
     pub allow_force_push: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AzureSettings {
+    /// The branches with policies of their own; `None` when they could not be
+    /// read.
+    pub branch_policies: Option<Vec<AzureBranchPolicyCount>>,
+    /// The largest file a push may have; `None` without a limit.
+    pub maximum_file_size_bytes: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, uniffi::Record)]
+pub struct AzureBranchPolicyCount {
+    pub branch: String,
+    /// How many are on.
+    pub count: u32,
+}
+
+/// The most reviewers a policy can ask for.
+#[cfg(test)]
+pub(crate) const MAX_AZURE_REVIEWERS: u32 = 10;
+
+/// The policies of a branch. Those a person made on the host's page and that
+/// are not here (a required reviewer, a status) stay as they are.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AzureBranchPolicies {
+    pub branch: String,
+    #[uniffi(default = false)]
+    pub require_minimum_reviewers: bool,
+    /// From 1 to 10.
+    #[uniffi(default = 2)]
+    pub minimum_reviewers: u32,
+    /// Who opened the pull request may approve it.
+    #[uniffi(default = false)]
+    pub creator_vote_counts: bool,
+    /// New commits take the votes back.
+    #[uniffi(default = false)]
+    pub reset_on_source_push: bool,
+    #[uniffi(default = false)]
+    pub require_linked_work_items: bool,
+    #[uniffi(default = false)]
+    pub require_comment_resolution: bool,
+    /// Only the merge types below are allowed; at least one has to be.
+    #[uniffi(default = false)]
+    pub limit_merge_types: bool,
+    #[uniffi(default = true)]
+    pub allow_no_fast_forward: bool,
+    #[uniffi(default = true)]
+    pub allow_squash: bool,
+    #[uniffi(default = true)]
+    pub allow_rebase: bool,
+    #[uniffi(default = true)]
+    pub allow_rebase_merge: bool,
+    /// The builds that validate a pull request, as read. A save turns them on
+    /// or off and makes them required or not; one it does not list stays.
+    #[uniffi(default = [])]
+    pub builds: Vec<AzureBuildPolicy>,
+}
+
+#[cfg(test)]
+impl AzureBranchPolicies {
+    /// Of a branch without any.
+    pub(crate) fn of(branch: String) -> Self {
+        Self {
+            branch,
+            require_minimum_reviewers: false,
+            minimum_reviewers: 2,
+            creator_vote_counts: false,
+            reset_on_source_push: false,
+            require_linked_work_items: false,
+            require_comment_resolution: false,
+            limit_merge_types: false,
+            allow_no_fast_forward: true,
+            allow_squash: true,
+            allow_rebase: true,
+            allow_rebase_merge: true,
+            builds: Vec::new(),
+        }
+    }
+}
+
+/// A build a pull request has to pass. Its pipeline is chosen on the host's
+/// page.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct AzureBuildPolicy {
+    pub id: i64,
+    pub display_name: Option<String>,
+    pub is_enabled: bool,
+    /// Required; else it only informs.
+    pub is_blocking: bool,
+    /// How long a build that passed counts; 0 for ever.
+    pub valid_minutes: Option<u32>,
+}
+
 /// The rules of one branch, per host. Append only.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum CodeBranchRules {
     GitHub { protection: GitHubBranchProtection },
     GitLab { branch: GitLabProtectedBranch },
+    AzureDevOps { policies: AzureBranchPolicies },
 }
 
 /// One change, saved by itself. Append only.
