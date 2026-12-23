@@ -327,9 +327,9 @@ library with an Android and a JVM target:
 
 | Coordinates | Contents | JNA it brings |
 | --- | --- | --- |
-| `io.github.r1b2ns.stackconnect:stack-core:1.10.0` | the entry point: Gradle picks one of the two below per target | |
-| `…:stack-core-android:1.10.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
-| `…:stack-core-jvm:1.10.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
+| `io.github.r1b2ns.stackconnect:stack-core:1.11.0` | the entry point: Gradle picks one of the two below per target | |
+| `…:stack-core-android:1.11.0` (AAR) | wrapper + `libstack_core.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` (16 KB pages), R8 rules; `minSdk` 26 | `jna@aar` |
+| `…:stack-core-jvm:1.11.0` (jar) | wrapper + the desktop natives built so far (`darwin-aarch64`, `linux-x86-64`, `win32-x86-64`) | `jna` jar |
 
 `just publish-kotlin` builds everything and publishes it to **`build/maven`** (gitignored).
 The version is `stackCoreVersion` in `bindings/kotlin/gradle.properties`; publishing the same
@@ -352,7 +352,7 @@ dependencyResolutionManagement {
 // build.gradle.kts of the module (Android + JVM targets only)
 kotlin {
     sourceSets {
-        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.10.0") }
+        commonMain.dependencies { api("io.github.r1b2ns.stackconnect:stack-core:1.11.0") }
     }
 }
 
@@ -469,7 +469,7 @@ Rust toolchain **1.96.0** (pinned in `rust-toolchain.toml`). Recipes via [`just`
 
 ```bash
 just                       # list recipes
-just test                  # cargo test -p stack_core (1784 lib + 26 facade tests)
+just test                  # cargo test -p stack_core (1793 lib + 26 facade tests)
 just test-session-mode     # App Store Connect client tests on an Apple ID web session
 just build-xcframework     # Swift bindings + xcframework (macOS)
 just publish-kotlin        # Kotlin bindings (AAR + JVM jar) into build/maven
