@@ -112,6 +112,7 @@ pub use logging::LogLevel;
 pub use ports::{
     AccessTokenProvider, BlobStore, CoreLogger, CredentialStore, NetworkAuditSink, SessionStore,
 };
+pub use providers::codehost::areas::contents::CodeHostContents;
 pub use providers::codehost::areas::history::CodeHostHistory;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
@@ -124,6 +125,9 @@ pub use providers::codehost::logic::tags::{code_tag_name_issue, CodeTagNameIssue
 pub use providers::codehost::logic::versions::{
     code_previous_tag, code_release_notes, code_version_suggestions, CodeVersionBump,
     CodeVersionSuggestion, CodeVersionSuggestions,
+};
+pub use providers::codehost::model::content::{
+    CodeFileBody, CodeFileContent, CodeReadme, CodeTreeEntry, CodeTreeEntryKind,
 };
 pub use providers::codehost::model::history::{
     code_branch_is_authored_by, CodeBranch, CodeCommit, CodeCommitDetail, CodeCommitPage, CodeDiff,

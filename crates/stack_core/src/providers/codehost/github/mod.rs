@@ -14,6 +14,7 @@ use super::model::repository::CodeHostRepository;
 use crate::error::StackError;
 use crate::ports::DebugLogger;
 
+mod contents;
 mod history;
 mod releases;
 mod repositories;

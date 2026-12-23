@@ -173,6 +173,18 @@ pub(crate) fn user(login: &str) -> CodeHostUser {
     }
 }
 
+/// `text` as the contents API sends it: base64 in lines.
+pub(crate) fn base64_lines(text: &str) -> String {
+    use base64::Engine;
+    let encoded = base64::engine::general_purpose::STANDARD.encode(text);
+    encoded
+        .as_bytes()
+        .chunks(60)
+        .map(|line| String::from_utf8_lossy(line).into_owned())
+        .collect::<Vec<_>>()
+        .join("\\n")
+}
+
 pub(crate) fn ms(date: &str) -> Option<i64> {
     let ms = crate::providers::codehost::date::parse_ms(Some(date));
     assert!(ms.is_some(), "{date}");

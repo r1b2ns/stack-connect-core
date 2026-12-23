@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use reqwest::Url;
 
+use super::areas::contents::CodeHostContents;
 use super::areas::history::CodeHostHistory;
 use super::areas::releases::CodeHostReleases;
 use super::areas::repositories::CodeHostRepositories;
@@ -130,6 +131,11 @@ impl CodeHostProvider {
     /// Branches, tags, commits and pushes.
     pub fn history(&self) -> Arc<CodeHostHistory> {
         CodeHostHistory::new(self.api.clone(), self.audit())
+    }
+
+    /// Directories, files and the README.
+    pub fn contents(&self) -> Arc<CodeHostContents> {
+        CodeHostContents::new(self.api.clone(), self.audit())
     }
 
     /// Releases.

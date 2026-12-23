@@ -8,18 +8,22 @@
 use super::error::{CodeHostError, Result};
 use super::kind::CodeHostCapability;
 
+pub(crate) mod contents;
 pub(crate) mod history;
 pub(crate) mod releases;
 pub(crate) mod repositories;
 
 /// A whole adapter: every area of one host.
 pub(crate) trait CodeHostApi:
-    repositories::RepositoriesApi + history::HistoryApi + releases::ReleasesApi
+    repositories::RepositoriesApi + history::HistoryApi + contents::ContentsApi + releases::ReleasesApi
 {
 }
 
 impl<T> CodeHostApi for T where
-    T: repositories::RepositoriesApi + history::HistoryApi + releases::ReleasesApi
+    T: repositories::RepositoriesApi
+        + history::HistoryApi
+        + contents::ContentsApi
+        + releases::ReleasesApi
 {
 }
 
