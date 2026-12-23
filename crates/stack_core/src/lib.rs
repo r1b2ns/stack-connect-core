@@ -114,6 +114,7 @@ pub use ports::{
 };
 pub use providers::codehost::areas::contents::CodeHostContents;
 pub use providers::codehost::areas::history::CodeHostHistory;
+pub use providers::codehost::areas::pipelines::CodeHostPipelines;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
@@ -121,10 +122,18 @@ pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, 
 pub use providers::codehost::logic::diffs::{
     code_contents_diff, code_file_diff, code_unified_diff,
 };
+pub use providers::codehost::logic::log_excerpt::code_log_excerpt;
+pub use providers::codehost::logic::runs::{
+    code_combined_status, code_run_overview, code_run_progress, CodeJobState, CodeRunJob,
+    CodeRunJobCount, CodeRunOverview, CodeRunProgress, CodeRunSegment, CodeRunStage,
+};
 pub use providers::codehost::logic::tags::{code_tag_name_issue, CodeTagNameIssue};
 pub use providers::codehost::logic::versions::{
     code_previous_tag, code_release_notes, code_version_suggestions, CodeVersionBump,
     CodeVersionSuggestion, CodeVersionSuggestions,
+};
+pub use providers::codehost::logic::workflow_inputs::{
+    code_workflow_input_accepts, code_workflow_inputs,
 };
 pub use providers::codehost::model::content::{
     CodeFileBody, CodeFileContent, CodeReadme, CodeTreeEntry, CodeTreeEntryKind,
@@ -134,6 +143,12 @@ pub use providers::codehost::model::history::{
     CodeDiffHunk, CodeDiffLine, CodeDiffLineKind, CodeFileChange, CodeFileChangeKind,
     CodeFileChangePage, CodePushDetail, CodePushReference, CodeRef, CodeRefKind, CodeTag,
     CodeTagDraft,
+};
+pub use providers::codehost::model::pipelines::{
+    CodeCommitStatus, CodeDeploymentDecision, CodePendingDeployment, CodePipelineJob,
+    CodePipelineJobHold, CodePipelineRun, CodePipelineRunPage, CodePipelineStatus,
+    CodePipelineStep, CodePipelineTrigger, CodeRunFilter, CodeRunStatusFilter, CodeWorkflow,
+    CodeWorkflowInput, CodeWorkflowInputKind, CodeWorkflowInputValue,
 };
 pub use providers::codehost::model::releases::{
     CodeRelease, CodeReleaseAsset, CodeReleaseDraft, CodeReleaseLink, CodeReleaseLinkKind,

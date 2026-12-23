@@ -2,6 +2,7 @@
 //! github.com and on GitHub Enterprise Server.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
 use reqwest::Url;
@@ -13,11 +14,14 @@ use super::kind::CodeHostKind;
 use super::model::repository::CodeHostRepository;
 use crate::error::StackError;
 use crate::ports::DebugLogger;
+use workflow_jobs::WorkflowJobsCache;
 
 mod contents;
 mod history;
+mod pipelines;
 mod releases;
 mod repositories;
+mod workflow_jobs;
 
 /// The REST API of github.com.
 pub(crate) const DEFAULT_BASE_URL: &str = "https://api.github.com";
@@ -27,9 +31,30 @@ const API_VERSION: &str = "2022-11-28";
 /// The largest page GitHub gives.
 const FULL_PAGE: &str = "100";
 
+/// The waits between the looks at something GitHub does on its own time.
+/// Tests shorten them.
+#[derive(Debug, Clone)]
+struct Delays {
+    /// Before each look for a dispatched run whose id GitHub did not return.
+    dispatch: Vec<Duration>,
+}
+
+impl Default for Delays {
+    fn default() -> Self {
+        let seconds = |values: &[u64]| values.iter().copied().map(Duration::from_secs).collect();
+        Self {
+            dispatch: seconds(&[1, 2, 3]),
+        }
+    }
+}
+
 /// The GitHub adapter. Implements every area of [`super::areas`].
 pub(crate) struct GitHub {
     http: CodeHostHttp,
+    /// The workflow files already read, for the jobs a live run has not
+    /// created yet.
+    workflow_jobs: WorkflowJobsCache,
+    delays: Delays,
 }
 
 impl GitHub {
@@ -58,6 +83,8 @@ impl GitHub {
         ]);
         Ok(Self {
             http: CodeHostHttp::new(CodeHostKind::GitHub, base, headers, debug_logger)?,
+            workflow_jobs: WorkflowJobsCache::default(),
+            delays: Delays::default(),
         })
     }
 

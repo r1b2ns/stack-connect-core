@@ -364,6 +364,54 @@ fn names_are_encoded_and_never_reach_another_resource() {
     }
 }
 
+// MARK: - Logs
+
+#[tokio::test]
+async fn a_signed_log_is_asked_without_the_token_and_only_its_end_is_kept() {
+    let storage = MockServer::start().await;
+    let log = format!("{}the end", "x".repeat(MAX_LOG_BYTES * 3));
+    let body = ResponseTemplate::new(200).set_body_string(log);
+    answers(&storage, "GET", "/log.txt", body).await;
+    let client = client("https://api.example.com", None);
+    let signed = format!("{}/log.txt?sig=abc", storage.uri());
+    let bytes = client.download_log(signed.parse().unwrap()).await.unwrap();
+    assert_eq!(bytes.len(), MAX_LOG_BYTES);
+    assert!(bytes.ends_with(b"the end"));
+    let request = &storage.received_requests().await.unwrap()[0];
+    assert!(request.headers.get("authorization").is_none());
+}
+
+#[tokio::test]
+async fn an_expired_signed_log_is_gone() {
+    let storage = MockServer::start().await;
+    let client = client("https://api.example.com", None);
+    for (status, expected) in [
+        (403, CodeHostError::NotFound),
+        (404, CodeHostError::NotFound),
+        (410, CodeHostError::NotFound),
+        (500, CodeHostError::Server { status: 500 }),
+    ] {
+        let at = format!("/{status}");
+        answers(&storage, "GET", &at, ResponseTemplate::new(status)).await;
+        let signed = format!("{}{at}", storage.uri()).parse().unwrap();
+        assert_eq!(client.download_log(signed).await, Err(expected));
+    }
+}
+
+#[tokio::test]
+async fn a_log_is_never_downloaded_in_the_clear() {
+    let (server, storage) = (MockServer::start().await, MockServer::start().await);
+    let to = format!("{}/log.txt", storage.uri());
+    answers(&server, "GET", "/logs", redirect(302, &to)).await;
+    answers(&server, "GET", "/nowhere", ResponseTemplate::new(302)).await;
+    let client = client(&server.uri(), None);
+    for at in ["/logs", "/nowhere"] {
+        let result = client.get_log(url(&client, at)).await;
+        assert!(matches!(result, Err(CodeHostError::InvalidResponse { .. })));
+    }
+    assert_eq!(received(&storage).await, 0);
+}
+
 // MARK: - No connection, and what is logged
 
 #[tokio::test]

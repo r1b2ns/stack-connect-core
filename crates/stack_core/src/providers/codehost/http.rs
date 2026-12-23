@@ -15,6 +15,8 @@ use serde_json::Value;
 
 use super::error::{CodeHostError, Result};
 use super::kind::CodeHostKind;
+use crate::audit;
+use crate::audit::types::NetworkAuditCredentialKind;
 use crate::error::StackError;
 use crate::http_debug::{send_private, BodyLimit, CodeHostRedactingLogger, PrivateReply};
 use crate::logging::{self, target};
@@ -24,9 +26,13 @@ use crate::ports::DebugLogger;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Bound on a whole API request.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+/// Bound on downloading a CI log, which can be large.
+const LOG_TIMEOUT: Duration = Duration::from_secs(120);
 /// Largest body accepted. A file of a repository is the largest one read; the
 /// hosts stop at 100 MB, the app shows 512 KB.
 const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
+/// The most of a log kept (its end).
+pub(crate) const MAX_LOG_BYTES: usize = 1_048_576;
 /// Pages read at most per listing, so a huge account cannot loop forever.
 pub(crate) const MAX_PAGES: usize = 20;
 /// Redirects followed on the account's own origin.
@@ -313,6 +319,46 @@ impl CodeHostHttp {
         self.check(answer)
     }
 
+    // MARK: - Logs
+
+    /// The end of the plain-text log at `url` (at most [`MAX_LOG_BYTES`]),
+    /// which the host may serve through a redirect to a signed URL. That URL
+    /// is fetched without any of the account's headers, and only over https;
+    /// an expired one is [`CodeHostError::NotFound`].
+    pub(crate) async fn get_log(&self, url: Url) -> Result<Vec<u8>> {
+        let limit = BodyLimit::Tail(MAX_LOG_BYTES);
+        let request = self
+            .request(Method::GET, url.clone(), HeaderMap::new())
+            .timeout(LOG_TIMEOUT);
+        let reply = self.send(request, limit).await?;
+        if !reply.status.is_redirection() {
+            return Ok(self.check(reply)?.body);
+        }
+        let signed = header(&reply.headers, LOCATION.as_str())
+            .and_then(|location| url.join(location.trim()).ok())
+            .filter(is_https)
+            .ok_or_else(|| {
+                CodeHostError::invalid_response("the log's download link is not https")
+            })?;
+        self.download_log(signed).await
+    }
+
+    /// The end of the log at `signed`, asked without any of the account's
+    /// headers: the URL is the credential.
+    async fn download_log(&self, signed: Url) -> Result<Vec<u8>> {
+        let request = self.http.get(signed).timeout(LOG_TIMEOUT);
+        let reply = audit::scope::credential(
+            NetworkAuditCredentialKind::Unauthenticated,
+            self.send(request, BodyLimit::Tail(MAX_LOG_BYTES)),
+        )
+        .await?;
+        match reply.status.as_u16() {
+            200..=299 => Ok(reply.body),
+            403 | 404 | 410 => Err(CodeHostError::NotFound),
+            status => Err(CodeHostError::Server { status }),
+        }
+    }
+
     // MARK: - Exchange
 
     async fn exchange(
@@ -415,6 +461,10 @@ impl CodeHostHttp {
             None => Ok(answer),
         }
     }
+}
+
+fn is_https(url: &Url) -> bool {
+    url.scheme() == "https" && url.host_str().is_some_and(|host| !host.is_empty())
 }
 
 fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {

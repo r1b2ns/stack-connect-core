@@ -405,6 +405,9 @@ pub(crate) async fn send_unbuffered(
 pub(crate) enum BodyLimit {
     /// The whole body; a longer one is a failure.
     Whole(usize),
+    /// The end of the body: a CI log can be many megabytes, and only its last
+    /// lines are read. Never decoded, so do not ask for a compressed one.
+    Tail(usize),
 }
 
 /// A finished exchange of [`send_private`].
@@ -427,11 +430,12 @@ pub(crate) struct TransportFailure {
 /// repositories, branches and organizations): the host log line is `label`,
 /// the method, the status and the duration, with the request id of a failure,
 /// and never the URL, the body or the host's message. The opt-in `logger`
-/// still gets the whole request and response.
+/// still gets the whole request and response, except a [`BodyLimit::Tail`]
+/// body (a CI log), of which only the size is traced.
 ///
 /// # Errors
-/// [`TransportFailure`] when sending or reading fails, and for a body over its
-/// limit.
+/// [`TransportFailure`] when sending or reading fails, and for a
+/// [`BodyLimit::Whole`] body over its limit.
 pub(crate) async fn send_private(
     builder: reqwest::RequestBuilder,
     logger: Option<&dyn DebugLogger>,
@@ -473,16 +477,22 @@ pub(crate) async fn send_private(
     let status = response.status();
     let headers = response.headers().clone();
     let mut body: Vec<u8> = Vec::new();
+    let mut read_bytes: u64 = 0;
     loop {
         let chunk = match response.chunk().await {
             Ok(Some(chunk)) => chunk,
             Ok(None) => break,
             Err(err) => return Err(failure(audit, err)),
         };
+        read_bytes = read_bytes.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
         body.extend_from_slice(&chunk);
         match limit {
             BodyLimit::Whole(max) if body.len() > max => return Err(too_large(audit, max)),
-            BodyLimit::Whole(_) => {}
+            // Dropped in batches, so each byte moves a bounded number of times.
+            BodyLimit::Tail(max) if body.len() > max.saturating_mul(2) => {
+                body.drain(..body.len() - max);
+            }
+            _ => {}
         }
     }
     let trace = match limit {
@@ -502,6 +512,15 @@ pub(crate) async fn send_private(
             }
             audit.finish(Body::Bytes(&body));
             render_response(status, &String::from_utf8_lossy(&body))
+        }
+        BodyLimit::Tail(max) => {
+            body.drain(..body.len().saturating_sub(max));
+            let complete = read_bytes == u64::try_from(body.len()).unwrap_or(u64::MAX);
+            audit.finish_read(Some(&body), read_bytes, complete);
+            format!(
+                "{}[{read_bytes} bytes read; body not logged]",
+                render_response(status, "")
+            )
         }
     };
     if let Some(logger) = logger {

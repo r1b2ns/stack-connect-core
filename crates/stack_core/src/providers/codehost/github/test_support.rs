@@ -3,6 +3,8 @@
 //! The first route that matches answers; anything else is a 404 without a
 //! body.
 
+use std::time::Duration;
+
 use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 
 use super::GitHub;
@@ -35,8 +37,9 @@ impl Host {
     /// [`Self::github`] with its API under `path`.
     pub(crate) fn github_at(&self, path: &str) -> GitHub {
         let base = format!("{}{path}", self.uri()).parse().unwrap();
-
-        GitHub::new(TOKEN, base, None).unwrap()
+        let mut github = GitHub::new(TOKEN, base, None).unwrap();
+        github.delays.dispatch = vec![Duration::ZERO; 2];
+        github
     }
 
     pub(crate) fn get(&self, path: &str) -> Route<'_> {

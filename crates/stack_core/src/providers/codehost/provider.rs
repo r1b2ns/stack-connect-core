@@ -6,6 +6,7 @@ use reqwest::Url;
 
 use super::areas::contents::CodeHostContents;
 use super::areas::history::CodeHostHistory;
+use super::areas::pipelines::CodeHostPipelines;
 use super::areas::releases::CodeHostReleases;
 use super::areas::repositories::CodeHostRepositories;
 use super::areas::CodeHostApi;
@@ -136,6 +137,11 @@ impl CodeHostProvider {
     /// Directories, files and the README.
     pub fn contents(&self) -> Arc<CodeHostContents> {
         CodeHostContents::new(self.api.clone(), self.audit())
+    }
+
+    /// CI runs, jobs, logs and starting them.
+    pub fn pipelines(&self) -> Arc<CodeHostPipelines> {
+        CodeHostPipelines::new(self.api.clone(), self.audit())
     }
 
     /// Releases.

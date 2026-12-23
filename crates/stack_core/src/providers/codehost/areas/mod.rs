@@ -10,12 +10,17 @@ use super::kind::CodeHostCapability;
 
 pub(crate) mod contents;
 pub(crate) mod history;
+pub(crate) mod pipelines;
 pub(crate) mod releases;
 pub(crate) mod repositories;
 
 /// A whole adapter: every area of one host.
 pub(crate) trait CodeHostApi:
-    repositories::RepositoriesApi + history::HistoryApi + contents::ContentsApi + releases::ReleasesApi
+    repositories::RepositoriesApi
+    + history::HistoryApi
+    + contents::ContentsApi
+    + pipelines::PipelinesApi
+    + releases::ReleasesApi
 {
 }
 
@@ -23,6 +28,7 @@ impl<T> CodeHostApi for T where
     T: repositories::RepositoriesApi
         + history::HistoryApi
         + contents::ContentsApi
+        + pipelines::PipelinesApi
         + releases::ReleasesApi
 {
 }
