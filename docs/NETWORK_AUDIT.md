@@ -2,8 +2,8 @@
 
 The core can hand the host a structured record of **every HTTP exchange it
 performs**: App Store Connect API calls, the Apple ID web session (sign-in,
-olympus, iris, Developer Portal), Google Play, Firebase, Pub/Sub, Google OAuth
-and GitHub. The host stores and displays them (StackConnect's *Network Audit*
+olympus, iris, Developer Portal), Google Play, Firebase, Pub/Sub, Google OAuth,
+GitHub and GitLab. The host stores and displays them (StackConnect's *Network Audit*
 module); the core keeps nothing. This page covers the sink, the entry, the hints (operation, provider,
 credential) and the operation names.
 
@@ -77,7 +77,7 @@ unaudited. Adding it there means an FRB-side buffer like the debug logger's
 | `operation`, `parent_operation` (`parentOperation`) | why the call happened (see below) |
 | `provider` | `appleApi`, `appleWebSession`, `googlePlay`, `googleOauth`, `firebase` (Firebase, Remote Config, Analytics, FCM, App Distribution), `other` (Pub/Sub and the code hosts: `operation` starts with `code_`) |
 | `account_id` (`accountId`) | the host's account id; `nil` during an Apple ID sign-in |
-| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated`. A code host's token is sent as `Authorization: Bearer` too and shows as `googleAccessToken`; the download of a CI log from its signed URL is `unauthenticated` |
+| `credential_kind` (`credentialKind`) | `ascJwt`, `googleAccessToken`, `appleSessionCookie`, `oauthAssertion`, `unauthenticated`. A code host's token (`Authorization: Bearer`, `PRIVATE-TOKEN` on GitLab) shows as `googleAccessToken`; the download of a CI log from its signed URL is `unauthenticated` |
 | `token_expires_at_ms` (`tokenExpiresAtMs`) | the `exp` of a JWT credential (App Store Connect bearer, OAuth assertion), in Unix **ms**; `nil` for opaque tokens |
 | `method`, `url` | the full URL, query included |
 | `http_version` (`httpVersion`) | `HTTP/1.1`, `HTTP/2.0`; `nil` without a response |
@@ -175,7 +175,7 @@ Code host handles:
 | `code_history` | `code_history.branches`, `code_history.tags`, `code_history.commits`, `code_history.commits_between`, `code_history.commit`, `code_history.commit_file_diff`, `code_history.push_detail`, `code_history.create_tag` |
 | `code_contents` | `code_contents.directory`, `code_contents.file`, `code_contents.file_bytes`, `code_contents.readme` |
 | `code_pipelines` | `code_pipelines.latest_run`, `code_pipelines.runs`, `code_pipelines.recent_runs`, `code_pipelines.run`, `code_pipelines.jobs`, `code_pipelines.failing_log`, `code_pipelines.commit_statuses`, `code_pipelines.rerun_failed_jobs`, `code_pipelines.rerun`, `code_pipelines.cancel`, `code_pipelines.workflows`, `code_pipelines.dispatch` |
-| `code_deployments` | `code_deployments.pending`, `code_deployments.review` |
+| `code_deployments` | `code_deployments.pending`, `code_deployments.review`, `code_deployments.approval_status`, `code_deployments.blocked_deployment`, `code_deployments.decide`, `code_deployments.play_job` |
 | `code_pull_requests` | `code_pull_requests.open`, `code_pull_requests.open_count`, `code_pull_requests.recently_closed`, `code_pull_requests.detail`, `code_pull_requests.changed_files`, `code_pull_requests.file_diff`, `code_pull_requests.reviewers`, `code_pull_requests.conversation`, `code_pull_requests.checks`, `code_pull_requests.review_summaries`, `code_pull_requests.comments_since`, `code_pull_requests.submit_review`, `code_pull_requests.add_line_comment`, `code_pull_requests.reply`, `code_pull_requests.add_comment`, `code_pull_requests.merge` |
 | `code_issues` | `code_issues.list`, `code_issues.detail`, `code_issues.comments`, `code_issues.create`, `code_issues.edit`, `code_issues.add_comment`, `code_issues.labels` |
 | `code_releases` | `code_releases.list`, `code_releases.by_tag`, `code_releases.by_id`, `code_releases.create`, `code_releases.generate_notes`, `code_releases.milestones` |

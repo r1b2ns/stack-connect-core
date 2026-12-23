@@ -236,10 +236,15 @@ the iOS and Flutter apps, so none was added. The iOS app keeps its own Firebase 
 There is no FRB wrapper for them.
 
 **Code hosts.** `connect_code_host(host, account_id, store, debug_logger, audit_sink)` →
-`CodeHostProvider`, with its own error type (`CodeHostError`) for the same reason. GitHub
-(github.com and Enterprise Server) works today: the store holds `token` and, for an Enterprise
-Server, `baseUrl` (`https://host/api/v3`). GitLab and Azure DevOps have their place in the
-models and in `CodeHostCapability`, and are refused at connect until their adapters exist.
+`CodeHostProvider`, with its own error type (`CodeHostError`) for the same reason. The
+store holds a personal access token and, for a server of one's own, its address (`https` only):
+
+- **GitHub** (github.com and Enterprise Server): `token`, `baseUrl` (`https://host/api/v3`);
+- **GitLab** (gitlab.com and self-managed): `token`, `instanceUrl` (`https://host`, tidied up by
+  `code_instance_address`, which also says why an address is refused).
+
+Azure DevOps has its place in the models and in `CodeHostCapability`, and is refused at connect
+until its adapter exists.
 
 | | |
 | --- | --- |
@@ -248,14 +253,14 @@ models and in `CodeHostCapability`, and are refused at connect until their adapt
 | `history()` | branches, tags, commits, a commit and its diffs, pushes, tag creation |
 | `contents()` | directories, files (text, binary, too large), README |
 | `pipelines()` | runs, jobs (the ones not created yet included), the end of a failing log, re-run, cancel, start a workflow |
-| `deployments()` | deployments waiting for approval, approve and reject |
+| `deployments()` | GitHub: the environments a run waits for, approve and reject. GitLab: a deployment's missing approvals, approve (then start its job) and reject, the deployment that blocks a job, start a manual job |
 | `pull_requests()` | lists, detail, files, reviewers, conversation, checks, reviews, comments, merge (rule bypass included) |
 | `issues()` | lists, detail with sub-issues, comments, create, edit, labels |
 | `releases()` | lists, by tag or id, create, generated notes |
 | `feed()` | activity feed, repository activity, inbox and its writes |
-| `settings()` | repository settings, one change at a time, branch rules |
+| `settings()` | repository settings, one change at a time, branch rules (protected branches on GitLab) |
 | `webhooks()` | list, create, update, delete, and keeping one webhook of the push relay in place |
-| Functions | `code_*`: diffs, run overview and progress, workflow inputs, task lists, tag names, version suggestions, release notes, webhook events per alert |
+| Functions | `code_*`: the address of a GitLab server, diffs, run overview and progress, workflow inputs, task lists, tag names, version suggestions, release notes, webhook events per alert |
 
 The token goes to the account's own origin and nowhere else: redirects are followed by hand,
 a next page on another server ends the listing, and a CI log is downloaded from its signed URL
