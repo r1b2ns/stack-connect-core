@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT};
 use reqwest::{Method, Url};
+use serde::Deserialize;
 use serde_json::Value;
 
 use super::adapter::{is_zero, next_cursor, page_number, page_url, FULL_PAGE};
@@ -18,7 +19,10 @@ use crate::error::StackError;
 use crate::ports::DebugLogger;
 
 mod contents;
+mod deployments;
 mod history;
+mod jobs;
+mod pipelines;
 mod repositories;
 
 /// The path of the API on every server.
@@ -109,6 +113,16 @@ fn project_reference(repository: &CodeHostRepository) -> String {
     } else {
         segment(repository.full_path.trim_matches('/'))
     }
+}
+
+/// A person, as most answers name one.
+#[derive(Debug, Clone, Deserialize)]
+struct Person {
+    username: Option<String>,
+}
+
+fn username(person: Option<Person>) -> Option<String> {
+    person?.username.filter(|username| !username.is_empty())
 }
 
 #[cfg(test)]

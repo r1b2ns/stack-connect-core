@@ -1,5 +1,6 @@
-use super::test_support::{Host, TOKEN};
+use super::test_support::{at, repository, Host, TOKEN};
 use super::*;
+use crate::providers::codehost::areas::pipelines::PipelinesApi;
 use crate::providers::codehost::areas::repositories::RepositoriesApi;
 use crate::providers::codehost::error::CodeHostError;
 
@@ -87,4 +88,26 @@ async fn a_server_that_refuses_the_connection_may_be_a_wrong_address() {
         gitlab.current_user().await,
         Err(CodeHostError::Network { .. })
     ));
+}
+
+/// A relative or a blank segment would reach another resource with the
+/// account's token.
+#[tokio::test]
+async fn an_id_never_leaves_its_project() {
+    let host = Host::start().await;
+    let gitlab = host.gitlab();
+    let repository = repository();
+    for id in ["", "..", "."] {
+        let result = gitlab.run(&repository, id).await;
+        assert!(
+            matches!(result, Err(CodeHostError::InvalidArgument { .. })),
+            "{id:?}: {result:?}"
+        );
+    }
+    assert!(host.all_requests().await.is_empty());
+    // A slash stays in its segment.
+    let run = gitlab.run(&repository, "../../user").await;
+    assert_eq!(run, Ok(None));
+    let sent = host.all_requests().await[0].url.path().to_string();
+    assert_eq!(sent, at("/pipelines/..%2F..%2Fuser"));
 }
