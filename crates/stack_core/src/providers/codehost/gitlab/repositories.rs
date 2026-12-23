@@ -332,6 +332,17 @@ impl GitLab {
         let project: PermissionsWire = self.http.get_json(url).await.ok()?;
         project.permissions?.level()
     }
+
+    /// `viewer`, else the token's user when it can be read.
+    pub(super) async fn viewer_or_current(
+        &self,
+        viewer: Option<&CodeHostUser>,
+    ) -> Option<CodeHostUser> {
+        match viewer {
+            Some(viewer) => Some(viewer.clone()),
+            None => self.current_user().await.ok(),
+        }
+    }
 }
 
 pub(super) fn scopes_allow_writes(scopes: &[String]) -> bool {

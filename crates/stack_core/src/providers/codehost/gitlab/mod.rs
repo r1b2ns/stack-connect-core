@@ -10,7 +10,9 @@ use reqwest::{Method, Url};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::adapter::{is_zero, next_cursor, page_number, page_url, FULL_PAGE};
+use super::adapter::{
+    excerpt, is_zero, lossy, next_cursor, page_number, page_url, FULL_PAGE, MAX_COMMENT_CHARS,
+};
 use super::error::Result;
 use super::http::{segment, Answer, CodeHostHttp, Refusals};
 use super::kind::CodeHostKind;
@@ -23,7 +25,9 @@ mod deployments;
 mod history;
 mod jobs;
 mod pipelines;
+mod pull_requests;
 mod repositories;
+mod review_writes;
 
 /// The path of the API on every server.
 const API_PATH: &str = "/api/v4";
@@ -119,6 +123,7 @@ fn project_reference(repository: &CodeHostRepository) -> String {
 #[derive(Debug, Clone, Deserialize)]
 struct Person {
     username: Option<String>,
+    name: Option<String>,
 }
 
 fn username(person: Option<Person>) -> Option<String> {
