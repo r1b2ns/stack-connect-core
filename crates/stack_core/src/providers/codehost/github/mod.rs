@@ -6,10 +6,11 @@ use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
 use reqwest::Url;
-use serde::de::DeserializeOwned;
 use serde::Deserialize;
-use serde_json::Value;
 
+use super::adapter::{
+    excerpt, is_zero, lossy, next_cursor, page_number, page_url, FULL_PAGE, MAX_COMMENT_CHARS,
+};
 use super::error::Result;
 use super::http::{segments, Answer, CodeHostHttp};
 use super::kind::CodeHostKind;
@@ -40,9 +41,6 @@ const ACCEPT_JSON: &str = "application/vnd.github+json";
 const API_VERSION: &str = "2022-11-28";
 /// The path of the REST API on a GitHub Enterprise Server.
 const ENTERPRISE_API_PATH: &str = "/api/v3";
-
-/// The largest page GitHub gives.
-const FULL_PAGE: &str = "100";
 
 /// The waits between the looks at something GitHub does on its own time.
 /// Tests shorten them.
@@ -128,37 +126,6 @@ impl GitHub {
             .trim_end_matches('/')
             .to_string()
     }
-}
-
-/// The page number a cursor stands for: 1 without one.
-fn page_number(cursor: Option<&str>) -> u32 {
-    cursor
-        .and_then(|cursor| cursor.parse().ok())
-        .unwrap_or(1)
-        .max(1)
-}
-
-/// The cursor of the page after `page`, when `answer` links to one.
-fn next_cursor(answer: &Answer, page: u32) -> Option<String> {
-    answer
-        .has_next_page()
-        .then(|| page.saturating_add(1).to_string())
-}
-
-/// `web_url` + `path`, when the repository has a web page. `path` holds names
-/// (a branch, a tag): its segments are encoded.
-fn page_url(web_url: Option<&str>, path: &str) -> Option<String> {
-    super::model::web_url(web_url)
-        .map(|base| format!("{}/{}", base.trim_end_matches('/'), segments(path)))
-}
-
-/// The items of `values` that read as `T`: one with a missing field does not
-/// cost the others.
-fn lossy<T: DeserializeOwned>(values: Vec<Value>) -> Vec<T> {
-    values
-        .into_iter()
-        .filter_map(|value| serde_json::from_value(value).ok())
-        .collect()
 }
 
 /// A person, a team or an app, by login.

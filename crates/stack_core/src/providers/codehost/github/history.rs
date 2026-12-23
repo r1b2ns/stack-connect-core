@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{login, next_cursor, page_number, page_url, Account, GitHub, FULL_PAGE};
+use super::{is_zero, login, next_cursor, page_number, page_url, Account, GitHub, FULL_PAGE};
 use crate::providers::codehost::areas::history::HistoryApi;
 use crate::providers::codehost::concurrency::join_all;
 use crate::providers::codehost::date;
@@ -377,11 +377,6 @@ fn branches_needing_details(branches: &[CodeBranch]) -> Vec<String> {
         .take(DETAIL_LOOKUPS)
         .filter_map(|branch| branch.commit_sha.clone())
         .collect()
-}
-
-/// No commit: what a push says came before a new branch.
-pub(super) fn is_zero(sha: &str) -> bool {
-    sha.bytes().all(|byte| byte == b'0')
 }
 
 // MARK: - Wire types

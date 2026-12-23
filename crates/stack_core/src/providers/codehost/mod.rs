@@ -10,6 +10,7 @@
 //!   run reads), exported as functions;
 //! - [`http`]: authentication, redirects, status mapping, paging, polling.
 
+mod adapter;
 pub(crate) mod areas;
 mod concurrency;
 pub(crate) mod date;
@@ -21,3 +22,5 @@ pub(crate) mod logic;
 pub(crate) mod model;
 pub(crate) mod polling;
 pub(crate) mod provider;
+#[cfg(test)]
+pub(crate) mod test_support;

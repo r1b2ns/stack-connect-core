@@ -12,13 +12,16 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::history::FileWire;
-use super::{login, lossy, next_cursor, page_number, Account, GitHub, FULL_PAGE};
+use super::{
+    excerpt, login, lossy, next_cursor, page_number, Account, GitHub, FULL_PAGE, MAX_COMMENT_CHARS,
+};
 use crate::providers::codehost::areas::pull_requests::PullRequestsApi;
 use crate::providers::codehost::concurrency::join_all;
 use crate::providers::codehost::date;
 use crate::providers::codehost::error::{CodeHostError, Result};
 use crate::providers::codehost::http::{segment, Refusals, MAX_PAGES};
 use crate::providers::codehost::logic::diffs::code_file_diff;
+use crate::providers::codehost::logic::runs::latest_per_workflow;
 use crate::providers::codehost::model::history::{CodeDiff, CodeFileChange, CodeFileChangePage};
 use crate::providers::codehost::model::pipelines::{CodePipelineRun, CodePipelineStatus};
 use crate::providers::codehost::model::pull_requests::{
@@ -36,8 +39,6 @@ const CONVERSATION_PAGES: usize = 5;
 /// Pull requests of a list whose reviews are read, one call each.
 const SUMMARY_LOOKUPS: usize = 10;
 const CLOSED_PER_PAGE: &str = "30";
-/// A comment in a list is cut to this many characters.
-const MAX_COMMENT_CHARS: usize = 1_000;
 
 #[async_trait::async_trait]
 impl PullRequestsApi for GitHub {
@@ -447,18 +448,6 @@ fn side(side: CodeReviewLineSide) -> &'static str {
         CodeReviewLineSide::Old => "LEFT",
         CodeReviewLineSide::New => "RIGHT",
     }
-}
-
-/// The latest run of each workflow, latest first.
-fn latest_per_workflow(runs: Vec<CodePipelineRun>) -> Vec<CodePipelineRun> {
-    let mut runs = runs;
-    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at_ms));
-    let mut seen = HashSet::new();
-    runs.retain(|run| {
-        let workflow = run.workflow_id.as_ref().or(run.name.as_ref());
-        seen.insert(workflow.unwrap_or(&run.id).clone())
-    });
-    runs
 }
 
 /// The number right after the last `marker` of `url` ("…/pull/42#…" is 42).
@@ -1035,15 +1024,6 @@ impl CommentWire {
                 CodeReviewLineSide::New
             },
         })
-    }
-}
-
-/// The start of a comment, trimmed: at most `max` characters, then "…".
-pub(super) fn excerpt(body: Option<&str>, max: usize) -> String {
-    let body = body.unwrap_or_default().trim();
-    match body.char_indices().nth(max) {
-        Some((end, _)) => format!("{}…", body[..end].trim_end()),
-        None => body.to_string(),
     }
 }
 

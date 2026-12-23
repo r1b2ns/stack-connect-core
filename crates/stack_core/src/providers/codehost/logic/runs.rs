@@ -167,6 +167,18 @@ pub fn code_combined_status(statuses: Vec<CodePipelineStatus>) -> Option<CodePip
     .find(|status| statuses.contains(status))
 }
 
+/// The latest run of each workflow, latest first.
+pub(crate) fn latest_per_workflow(runs: Vec<CodePipelineRun>) -> Vec<CodePipelineRun> {
+    let mut runs = runs;
+    runs.sort_by_key(|run| std::cmp::Reverse(run.started_at_ms));
+    let mut seen = HashSet::new();
+    runs.retain(|run| {
+        let workflow = run.workflow_id.as_ref().or(run.name.as_ref());
+        seen.insert(workflow.unwrap_or(&run.id).clone())
+    });
+    runs
+}
+
 /// The combined status of each commit of `shas` among `runs`, from the latest
 /// run of each workflow; commits without runs are left out.
 pub(crate) fn statuses_by_commit(

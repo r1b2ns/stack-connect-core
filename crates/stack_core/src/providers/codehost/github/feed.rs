@@ -5,9 +5,7 @@ use serde::de::IgnoredAny;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::history::is_zero;
-use super::pull_requests::excerpt;
-use super::{login, lossy, page_url, Account, GitHub, FULL_PAGE};
+use super::{excerpt, is_zero, login, lossy, page_url, Account, GitHub, FULL_PAGE};
 use crate::providers::codehost::areas::feed::FeedApi;
 use crate::providers::codehost::date;
 use crate::providers::codehost::error::Result;
