@@ -318,4 +318,68 @@ class SmokeTest {
         }
         Unit
     }
+
+    // Code hosts
+
+    private fun codeHostStore() = MapCredentialStore(mapOf("token" to "ghp_smoke"))
+
+    private fun codeRepository(path: String) = CodeHostRepository(
+        host = CodeHostKind.GIT_HUB, externalId = "1", fullPath = path, name = path.substringAfterLast('/'),
+        defaultBranch = "main", webUrl = null, visibility = CodeRepositoryVisibility.PUBLIC,
+        lastActivityAtMs = null, summary = null,
+    )
+
+    @Test
+    fun `a GitHub account connects and says what it can do`() {
+        connectCodeHost(CodeHostKind.GIT_HUB, "gh-1", codeHostStore(), debugLogger = null).use { host ->
+            assertEquals(CodeHostKind.GIT_HUB, host.host())
+            assertTrue(host.supports(CodeHostCapability.MERGE_BYPASS))
+            assertEquals(codeHostCapabilities(CodeHostKind.GIT_HUB), host.capabilities())
+            host.repositories().close()
+            host.history().close()
+            host.contents().close()
+            host.pipelines().close()
+            host.deployments().close()
+            host.pullRequests().close()
+            host.issues().close()
+            host.releases().close()
+            host.feed().close()
+            host.settings().close()
+            host.webhooks().close()
+        }
+        assertFailsWith<StackException.InvalidCredentials> {
+            connectCodeHost(CodeHostKind.GIT_HUB, "gh-1", MapCredentialStore(emptyMap()), debugLogger = null)
+        }
+        assertFailsWith<StackException.Unsupported> {
+            connectCodeHost(CodeHostKind.GIT_LAB, "gl-1", codeHostStore(), debugLogger = null)
+        }
+    }
+
+    @Test
+    fun `a code host error keeps its type`() = runBlocking {
+        connectCodeHost(CodeHostKind.GIT_HUB, "gh-1", codeHostStore(), debugLogger = null).use { host ->
+            // Refused before anything is sent.
+            val error = assertFailsWith<CodeHostException.InvalidArgument> {
+                host.history().use {
+                    it.createTag(codeRepository("octocat/hello"), CodeTagDraft("v1..0", "abc", message = null))
+                }
+            }
+            assertTrue(error.detail.isNotBlank())
+        }
+        Unit
+    }
+
+    @Test
+    fun `code host logic needs no connection`() {
+        val diff = codeUnifiedDiff("@@ -1,2 +1,2 @@\n a\n-b\n+c")
+        assertEquals(1u to 1u, diff.additions to diff.deletions)
+        assertEquals(CodeTagNameIssue.INVALID, codeTagNameIssue("v1..0", emptyList()))
+        assertEquals("- [x] One", codeTaskListToggling("- [ ] One", 0u))
+        val events = codeWebhookEvents(CodeHostKind.GIT_HUB, listOf(CodeWebhookAlert.STAR))
+        assertEquals(listOf("workflow_run", "workflow_job", "star"), events)
+        val input = assertNotNull(
+            codeWorkflowInputs("on:\n  workflow_dispatch:\n    inputs:\n      dry:\n        type: boolean\n"),
+        ).single()
+        assertEquals(CodeWorkflowInputKind.BOOLEAN, input.kind)
+    }
 }

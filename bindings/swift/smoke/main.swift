@@ -223,4 +223,24 @@ do {
     fail("unexpected error: \(error)")
 }
 
+// So are the code hosts, with a typed error of their own.
+final class CodeHostStore: CredentialStore, @unchecked Sendable {
+    func secret(accountId: String, key: String) -> String? { key == "token" ? "ghp_smoke" : nil }
+    func setSecret(accountId: String, key: String, value: String) {}
+    func delete(accountId: String) {}
+}
+do {
+    let host = try connectCodeHost(
+        host: .gitHub, accountId: "gh-1", store: CodeHostStore(), debugLogger: nil)
+    guard host.supports(capability: .mergeBypass), !host.supports(capability: .pipelineApprovals) else {
+        fail("GitHub does not say what it can do")
+    }
+    _ = try await host.repositories().find(fullPath: "octocat/..")
+    fail("expected a path with .. to be refused")
+} catch CodeHostError.InvalidArgument {
+    print("ok: a repository path with .. -> CodeHostError.InvalidArgument without a request")
+} catch {
+    fail("unexpected error: \(error)")
+}
+
 print("SMOKE PASSED")

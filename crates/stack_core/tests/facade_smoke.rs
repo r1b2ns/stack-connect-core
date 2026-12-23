@@ -8,11 +8,12 @@ use std::sync::Mutex;
 use std::collections::HashMap;
 
 use stack_core::{
-    available_services, connect, connect_firebase, connect_firebase_with_access_token,
-    connect_google_pubsub, connect_with_access_token, connect_with_apple_session,
-    credential_schema, remote_config_diff, remote_config_snapshot, set_core_logger,
-    AccessTokenProvider, AppleIdSignIn, Capability, CoreLogger, CredentialStore, GoogleApiError,
-    LogLevel, Provider, RemoteConfigVersionInfo, ServiceKind, SessionStore, StackError,
+    available_services, code_host_capabilities, connect, connect_code_host, connect_firebase,
+    connect_firebase_with_access_token, connect_google_pubsub, connect_with_access_token,
+    connect_with_apple_session, credential_schema, remote_config_diff, remote_config_snapshot,
+    set_core_logger, AccessTokenProvider, AppleIdSignIn, Capability, CodeHostCapability,
+    CodeHostKind, CoreLogger, CredentialStore, GoogleApiError, LogLevel, Provider,
+    RemoteConfigVersionInfo, ServiceKind, SessionStore, StackError,
 };
 
 #[test]
@@ -518,4 +519,52 @@ fn remote_config_versions_are_compared_offline() {
     let diff = remote_config_diff(&snapshot("1", "a"), &snapshot("2", "b"));
     assert_eq!(diff.change_count, 1);
     assert_eq!(diff.parameters[0].name, "p");
+}
+
+// ---- Code hosts ------------------------------------------------------------
+
+#[test]
+fn a_github_account_connects_with_a_token() {
+    let store = MapStore::new(&[("token", "ghp_smoke")]);
+    let host = connect_code_host(CodeHostKind::GitHub, "acct-1".into(), store, None, None).unwrap();
+    assert_eq!(host.host(), CodeHostKind::GitHub);
+    assert!(host.supports(CodeHostCapability::MergeBypass));
+    assert!(!host.supports(CodeHostCapability::PipelineApprovals));
+    assert_eq!(
+        host.capabilities(),
+        code_host_capabilities(CodeHostKind::GitHub)
+    );
+}
+
+#[test]
+fn an_unusable_code_host_account_is_refused_at_connect() {
+    for secrets in [
+        vec![],
+        vec![("token", " ")],
+        vec![("token", "ghp\nsmoke")],
+        vec![
+            ("token", "ghp_smoke"),
+            ("baseUrl", "http://github.example.com/api/v3"),
+        ],
+    ] {
+        let result = connect_code_host(
+            CodeHostKind::GitHub,
+            "acct-1".into(),
+            MapStore::new(&secrets),
+            None,
+            None,
+        );
+        assert!(
+            matches!(result, Err(StackError::InvalidCredentials { .. })),
+            "{secrets:?}"
+        );
+    }
+    let gitlab = connect_code_host(
+        CodeHostKind::GitLab,
+        "acct-1".into(),
+        MapStore::new(&[("token", "glpat-smoke")]),
+        None,
+        None,
+    );
+    assert!(matches!(gitlab, Err(StackError::Unsupported { .. })));
 }
