@@ -33,6 +33,36 @@ impl fmt::Debug for CodeWebhookConfig {
     }
 }
 
+/// What a push relay needs to know of a repository and of the viewer to tell
+/// which deliveries are of which repository, and by whom.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CodeWebhookTarget {
+    /// The host's ids, as its deliveries name them.
+    pub repository_id: String,
+    pub project_id: String,
+    pub default_branch: Option<String>,
+    /// The viewer's identity ids, in lowercase; empty when unknown.
+    pub actor_ids: Vec<String>,
+    /// The names the viewer signs in with (an e-mail), in lowercase; empty when
+    /// unknown.
+    pub actor_logins: Vec<String>,
+}
+
+/// Which webhooks of a project are left over from a relay that forgot them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, uniffi::Record)]
+pub struct CodeProjectWebhookCleanup {
+    /// The relay: those the viewer made that deliver to it are left over too.
+    /// `None` for only those at `previous_urls`.
+    #[uniffi(default = None)]
+    pub relay_url: Option<String>,
+    /// The addresses the project's webhook is known to have had.
+    #[uniffi(default = [])]
+    pub previous_urls: Vec<String>,
+    /// The addresses in use now: never deleted.
+    #[uniffi(default = [])]
+    pub keeping: Vec<String>,
+}
+
 /// Something an app can alert about from a webhook's deliveries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
 pub enum CodeWebhookAlert {
@@ -187,6 +217,29 @@ pub fn code_webhook_events(host: CodeHostKind, alerts: Vec<CodeWebhookAlert>) ->
         .collect()
 }
 
+/// Those of `events` that `host` only delivers for a whole project (the
+/// pipeline events of Azure DevOps): put them on one webhook of the project
+/// ([`crate::CodeHostWebhooks::ensure_for_project`]), or each repository of it
+/// gets every delivery. Empty on the other hosts.
+#[uniffi::export]
+pub fn code_webhook_project_events(host: CodeHostKind, events: Vec<String>) -> Vec<String> {
+    let mut events = events;
+    events.retain(|event| is_of_project(host, event));
+    events
+}
+
+/// The others of `events`: those of the repository's own webhook.
+#[uniffi::export]
+pub fn code_webhook_repository_events(host: CodeHostKind, events: Vec<String>) -> Vec<String> {
+    let mut events = events;
+    events.retain(|event| !is_of_project(host, event));
+    events
+}
+
+fn is_of_project(host: CodeHostKind, event: &str) -> bool {
+    host == CodeHostKind::AzureDevOps && base_events(host).contains(&event)
+}
+
 /// Whether a webhook that carries `current` needs no change to carry `wanted`.
 /// One without the security events counts: that is what a repository that
 /// refused them keeps, and asking again would only be refused again.
@@ -284,6 +337,22 @@ mod tests {
         let refused = without_security_events(&wanted);
         assert!(code_webhook_is_up_to_date(refused.clone(), wanted.clone()));
         assert!(!code_webhook_is_up_to_date(refused[1..].to_vec(), wanted));
+    }
+
+    #[test]
+    fn only_azure_devops_delivers_some_events_for_a_whole_project() {
+        for host in HOSTS {
+            let every = code_webhook_events(host, EVERY_ALERT.to_vec());
+            let of_project = code_webhook_project_events(host, every.clone());
+            let of_repository = code_webhook_repository_events(host, every.clone());
+            let expected = if host == CodeHostKind::AzureDevOps {
+                6
+            } else {
+                0
+            };
+            assert_eq!(of_project.len(), expected);
+            assert_eq!([of_project, of_repository].concat(), every);
+        }
     }
 
     #[test]

@@ -2,14 +2,16 @@
 
 use std::sync::Arc;
 
+use super::unsupported;
 use crate::audit::AuditBinding;
 use crate::logging::{self, target};
 use crate::providers::codehost::error::{CodeHostError, Result};
-use crate::providers::codehost::kind::CodeHostKind;
+use crate::providers::codehost::kind::{CodeHostCapability, CodeHostKind};
 use crate::providers::codehost::logic::relay_webhooks::RelayWebhookPlan;
 use crate::providers::codehost::model::repository::CodeHostRepository;
 use crate::providers::codehost::model::webhooks::{
-    code_webhook_is_up_to_date, without_security_events, CodeWebhook, CodeWebhookConfig,
+    code_webhook_is_up_to_date, without_security_events, CodeProjectWebhookCleanup, CodeWebhook,
+    CodeWebhookConfig, CodeWebhookTarget,
 };
 
 #[async_trait::async_trait]
@@ -38,6 +40,30 @@ pub(crate) trait WebhooksApi: Send + Sync {
 
     /// One that is already gone counts as deleted.
     async fn delete_webhook(&self, repository: &CodeHostRepository, id: &str) -> Result<()>;
+
+    async fn webhook_target(&self, _repository: &CodeHostRepository) -> Result<CodeWebhookTarget> {
+        unsupported(CodeHostCapability::ProjectWebhooks)
+    }
+
+    async fn ensure_project_webhook(
+        &self,
+        _project_id: &str,
+        _config: &CodeWebhookConfig,
+    ) -> Result<()> {
+        unsupported(CodeHostCapability::ProjectWebhooks)
+    }
+
+    async fn can_delete_project_webhooks(&self, _project_id: &str) -> Result<bool> {
+        unsupported(CodeHostCapability::ProjectWebhooks)
+    }
+
+    async fn remove_stale_project_webhooks(
+        &self,
+        _project_id: &str,
+        _cleanup: &CodeProjectWebhookCleanup,
+    ) -> Result<u32> {
+        unsupported(CodeHostCapability::ProjectWebhooks)
+    }
 }
 
 /// GitHub hides what a token may not manage behind a 404.
@@ -131,6 +157,10 @@ async fn align_events(
             api.update_webhook_events(repository, &webhook.id, &without_security)
                 .await?;
         }
+        // Those it could not take off only deliver what nobody asked for.
+        Err(CodeHostError::NotAdmin) => logging::warn(target::CODE_HOST, || {
+            "the events no longer wanted could not be taken off a webhook".to_string()
+        }),
         other => other?,
     }
     Ok(true)
@@ -156,6 +186,13 @@ async fn remove_by_url(
 /// write" (fine-grained). Without either GitHub answers
 /// [`CodeHostError::NotFound`]. On GitLab it takes the `api` scope and the
 /// Maintainer role, else [`CodeHostError::MissingScope`].
+///
+/// On Azure DevOps a webhook is a group of service hook subscriptions, one for
+/// each event, that deliver to one address. The token needs "Service Hooks:
+/// Read & write", else [`CodeHostError::MissingScope`]; the person, the
+/// permissions of the project on its subscriptions, else
+/// [`CodeHostError::NotAdmin`]. Each delivery carries the secret as the
+/// password of a Basic authentication.
 ///
 /// The events to ask for are in [`crate::code_webhook_events`].
 #[derive(uniffi::Object)]
@@ -201,7 +238,7 @@ impl CodeHostWebhooks {
     }
 
     /// Replaces everything a webhook is made of, secret included, and turns it
-    /// on.
+    /// on. On Azure DevOps the subscriptions already in place keep their secret.
     pub async fn update(
         &self,
         repository: CodeHostRepository,
@@ -217,6 +254,8 @@ impl CodeHostWebhooks {
     }
 
     /// Changes the events of a webhook, keeping its secret, and turns it on.
+    /// Azure DevOps only takes events off: a new one is
+    /// [`CodeHostError::Rejected`], since it needs the secret.
     pub async fn update_events(
         &self,
         repository: CodeHostRepository,
@@ -294,6 +333,78 @@ impl CodeHostWebhooks {
             .run(
                 "code_webhooks.remove_by_url",
                 remove_by_url(self.api.as_ref(), &repository, &url),
+            )
+            .await
+    }
+
+    /// The ids and names the deliveries of a repository, and the viewer's own
+    /// among them, are told by.
+    ///
+    /// # Errors
+    /// [`CodeHostError::Unsupported`] except on Azure DevOps.
+    pub async fn target(
+        &self,
+        repository: CodeHostRepository,
+    ) -> Result<CodeWebhookTarget, CodeHostError> {
+        self.audit
+            .run("code_webhooks.target", self.api.webhook_target(&repository))
+            .await
+    }
+
+    /// Makes one webhook deliver the project events of `config` (see
+    /// [`crate::code_webhook_project_events`]; the others are left out) for
+    /// every repository of the project. One already there keeps its secret.
+    ///
+    /// # Errors
+    /// [`CodeHostError::Unsupported`] except on Azure DevOps,
+    /// [`CodeHostError::MissingScope`] when the token may not manage webhooks,
+    /// [`CodeHostError::NotAdmin`] when the person may not: nothing is left
+    /// half done.
+    pub async fn ensure_for_project(
+        &self,
+        project_id: String,
+        config: CodeWebhookConfig,
+    ) -> Result<(), CodeHostError> {
+        self.audit
+            .run(
+                "code_webhooks.ensure_for_project",
+                self.api.ensure_project_webhook(&project_id, &config),
+            )
+            .await
+    }
+
+    /// Whether the person may delete the webhooks of the project: ask before
+    /// making any, since one they cannot delete stays.
+    ///
+    /// # Errors
+    /// [`CodeHostError::Unsupported`] except on Azure DevOps; any other means
+    /// it could not be told.
+    pub async fn can_delete_for_project(&self, project_id: String) -> Result<bool, CodeHostError> {
+        self.audit
+            .run(
+                "code_webhooks.can_delete_for_project",
+                self.api.can_delete_project_webhooks(&project_id),
+            )
+            .await
+    }
+
+    /// Deletes the webhooks of the project left over from a relay that forgot
+    /// them, never another tool's or a teammate's. How many were deleted: one
+    /// the person may not delete is left, and stops once its delivery fails.
+    ///
+    /// # Errors
+    /// [`CodeHostError::Unsupported`] except on Azure DevOps,
+    /// [`CodeHostError::MissingScope`] when the token may not manage webhooks.
+    pub async fn remove_stale_for_project(
+        &self,
+        project_id: String,
+        cleanup: CodeProjectWebhookCleanup,
+    ) -> Result<u32, CodeHostError> {
+        self.audit
+            .run(
+                "code_webhooks.remove_stale_for_project",
+                self.api
+                    .remove_stale_project_webhooks(&project_id, &cleanup),
             )
             .await
     }

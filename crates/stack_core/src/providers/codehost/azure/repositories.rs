@@ -151,6 +151,7 @@ impl RepositoriesApi for AzureDevOps {
 pub(super) struct RepositoryIds {
     pub(super) project_id: String,
     pub(super) repository_id: String,
+    pub(super) default_branch: Option<String>,
 }
 
 impl AzureDevOps {
@@ -174,6 +175,9 @@ impl AzureDevOps {
         Ok(RepositoryIds {
             project_id,
             repository_id: found.id,
+            default_branch: found
+                .default_branch
+                .map(|name| short_branch(&name).to_string()),
         })
     }
 
@@ -257,6 +261,8 @@ pub(super) struct ConnectionWire {
 #[derive(Deserialize)]
 struct ConnectedUserWire {
     id: Option<String>,
+    /// Of any shape: only the account is looked for.
+    properties: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -278,6 +284,12 @@ struct AccessMappingWire {
 impl ConnectionWire {
     pub(super) fn user_id(&self) -> Option<String> {
         non_blank(self.authenticated_user.as_ref()?.id.as_deref())
+    }
+
+    /// The name the person signs in with, an e-mail mostly.
+    pub(super) fn account(&self) -> Option<String> {
+        let properties = self.authenticated_user.as_ref()?.properties.as_ref()?;
+        non_blank(properties.pointer("/Account/$value")?.as_str())
     }
 
     /// The organization as Azure DevOps spells it: of the default address,

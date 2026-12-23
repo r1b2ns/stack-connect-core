@@ -34,9 +34,11 @@ mod contents;
 mod deployments;
 mod feed;
 mod history;
+mod hooks;
 mod inbox;
 mod pipelines;
 mod policies;
+mod project_hooks;
 mod pull_requests;
 mod releases;
 mod repositories;
@@ -44,6 +46,7 @@ mod review_writes;
 mod settings;
 mod threads;
 mod timeline;
+mod webhooks;
 mod work_items;
 
 /// Every organization is under it.

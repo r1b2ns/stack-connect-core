@@ -206,8 +206,9 @@ pub use providers::codehost::model::settings::{
     GitLabSquashOption,
 };
 pub use providers::codehost::model::webhooks::{
-    code_webhook_events, code_webhook_is_up_to_date, CodeWebhook, CodeWebhookAlert,
-    CodeWebhookConfig,
+    code_webhook_events, code_webhook_is_up_to_date, code_webhook_project_events,
+    code_webhook_repository_events, CodeProjectWebhookCleanup, CodeWebhook, CodeWebhookAlert,
+    CodeWebhookConfig, CodeWebhookTarget,
 };
 pub use providers::codehost::model::CodeHostUser;
 pub use providers::codehost::provider::CodeHostProvider;
