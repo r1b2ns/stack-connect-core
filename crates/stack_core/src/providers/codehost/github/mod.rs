@@ -21,6 +21,7 @@ use workflow_jobs::WorkflowJobsCache;
 mod contents;
 mod deployments;
 mod history;
+mod issues;
 mod merge;
 mod pipelines;
 mod pull_requests;

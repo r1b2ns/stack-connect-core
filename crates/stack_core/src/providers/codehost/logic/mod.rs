@@ -2,10 +2,12 @@
 //! any request.
 
 pub(crate) mod diffs;
+pub(crate) mod issues;
 pub(crate) mod log_excerpt;
 pub(crate) mod natural_order;
 pub(crate) mod runs;
 pub(crate) mod tags;
+pub(crate) mod tasks;
 pub(crate) mod versions;
 pub(crate) mod workflow_inputs;
 pub(crate) mod workflow_yaml;

@@ -115,6 +115,7 @@ pub use ports::{
 pub use providers::codehost::areas::contents::CodeHostContents;
 pub use providers::codehost::areas::deployments::CodeHostDeployments;
 pub use providers::codehost::areas::history::CodeHostHistory;
+pub use providers::codehost::areas::issues::CodeHostIssues;
 pub use providers::codehost::areas::pipelines::CodeHostPipelines;
 pub use providers::codehost::areas::pull_requests::CodeHostPullRequests;
 pub use providers::codehost::areas::releases::CodeHostReleases;
@@ -124,12 +125,16 @@ pub use providers::codehost::kind::{code_host_capabilities, CodeHostCapability, 
 pub use providers::codehost::logic::diffs::{
     code_contents_diff, code_file_diff, code_unified_diff,
 };
+pub use providers::codehost::logic::issues::{code_issue_filters, code_issue_matches};
 pub use providers::codehost::logic::log_excerpt::code_log_excerpt;
 pub use providers::codehost::logic::runs::{
     code_combined_status, code_run_overview, code_run_progress, CodeJobState, CodeRunJob,
     CodeRunJobCount, CodeRunOverview, CodeRunProgress, CodeRunSegment, CodeRunStage,
 };
 pub use providers::codehost::logic::tags::{code_tag_name_issue, CodeTagNameIssue};
+pub use providers::codehost::logic::tasks::{
+    code_task_list_segments, code_task_list_toggling, code_task_progress, CodeTaskListSegment,
+};
 pub use providers::codehost::logic::versions::{
     code_previous_tag, code_release_notes, code_version_suggestions, CodeVersionBump,
     CodeVersionSuggestion, CodeVersionSuggestions,
@@ -145,6 +150,11 @@ pub use providers::codehost::model::history::{
     CodeDiffHunk, CodeDiffLine, CodeDiffLineKind, CodeFileChange, CodeFileChangeKind,
     CodeFileChangePage, CodePushDetail, CodePushReference, CodeRef, CodeRefKind, CodeTag,
     CodeTagDraft,
+};
+pub use providers::codehost::model::issues::{
+    CodeIssue, CodeIssueCloseReason, CodeIssueComment, CodeIssueDraft, CodeIssueEdit,
+    CodeIssueFilter, CodeIssuePage, CodeIssueReference, CodeIssueState, CodeLabel,
+    CodeTaskProgress, CodeWorkItemFields,
 };
 pub use providers::codehost::model::pipelines::{
     CodeCommitStatus, CodeDeploymentDecision, CodePendingDeployment, CodePipelineJob,

@@ -55,6 +55,10 @@ impl Host {
         self.route("PUT", path)
     }
 
+    pub(crate) fn patch(&self, path: &str) -> Route<'_> {
+        self.route("PATCH", path)
+    }
+
     pub(crate) fn delete(&self, path: &str) -> Route<'_> {
         self.route("DELETE", path)
     }

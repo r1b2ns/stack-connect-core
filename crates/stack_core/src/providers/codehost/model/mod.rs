@@ -7,6 +7,7 @@
 
 pub(crate) mod content;
 pub(crate) mod history;
+pub(crate) mod issues;
 pub(crate) mod pipelines;
 pub(crate) mod pull_requests;
 pub(crate) mod releases;

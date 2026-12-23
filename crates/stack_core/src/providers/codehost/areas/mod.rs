@@ -11,6 +11,7 @@ use super::kind::CodeHostCapability;
 pub(crate) mod contents;
 pub(crate) mod deployments;
 pub(crate) mod history;
+pub(crate) mod issues;
 pub(crate) mod pipelines;
 pub(crate) mod pull_requests;
 pub(crate) mod releases;
@@ -24,6 +25,7 @@ pub(crate) trait CodeHostApi:
     + pipelines::PipelinesApi
     + deployments::DeploymentsApi
     + pull_requests::PullRequestsApi
+    + issues::IssuesApi
     + releases::ReleasesApi
 {
 }
@@ -35,6 +37,7 @@ impl<T> CodeHostApi for T where
         + pipelines::PipelinesApi
         + deployments::DeploymentsApi
         + pull_requests::PullRequestsApi
+        + issues::IssuesApi
         + releases::ReleasesApi
 {
 }

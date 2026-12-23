@@ -7,6 +7,7 @@ use reqwest::Url;
 use super::areas::contents::CodeHostContents;
 use super::areas::deployments::CodeHostDeployments;
 use super::areas::history::CodeHostHistory;
+use super::areas::issues::CodeHostIssues;
 use super::areas::pipelines::CodeHostPipelines;
 use super::areas::pull_requests::CodeHostPullRequests;
 use super::areas::releases::CodeHostReleases;
@@ -154,6 +155,11 @@ impl CodeHostProvider {
     /// Pull requests, reviews and merging.
     pub fn pull_requests(&self) -> Arc<CodeHostPullRequests> {
         CodeHostPullRequests::new(self.api.clone(), self.audit())
+    }
+
+    /// Issues and their comments.
+    pub fn issues(&self) -> Arc<CodeHostIssues> {
+        CodeHostIssues::new(self.api.clone(), self.audit())
     }
 
     /// Releases.
