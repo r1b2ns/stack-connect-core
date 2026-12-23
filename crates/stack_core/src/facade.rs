@@ -278,7 +278,13 @@ pub fn connect_google_pubsub(
 ///   (`https://github.example.com/api/v3`). It must be `https`, and the token
 ///   is sent to no other server.
 ///
-/// GitLab and Azure DevOps are not connectable yet.
+/// - GitLab: `token` (a personal access token; `read_api` reads, `api` writes)
+///   and, for a self-managed server, `instanceUrl`: its address
+///   (`https://git.example.com`, with its path when it lives under one). It
+///   is tidied up as [`code_instance_address`](crate::code_instance_address)
+///   does; `http` is refused.
+///
+/// Azure DevOps is not connectable yet.
 ///
 /// When `debug_logger` is `Some`, every request is logged as a runnable cURL
 /// with its response, credentials masked. When `audit_sink` is `Some`, it

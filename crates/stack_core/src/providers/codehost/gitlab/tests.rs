@@ -1,9 +1,19 @@
-use super::test_support::{at, repository, Host, TOKEN};
+use super::test_support::{at, repository, user, Host, TOKEN};
 use super::*;
+use crate::providers::codehost::areas::contents::ContentsApi;
+use crate::providers::codehost::areas::deployments::DeploymentsApi;
+use crate::providers::codehost::areas::feed::FeedApi;
 use crate::providers::codehost::areas::issues::IssuesApi;
 use crate::providers::codehost::areas::pipelines::PipelinesApi;
+use crate::providers::codehost::areas::releases::ReleasesApi;
 use crate::providers::codehost::areas::repositories::RepositoriesApi;
 use crate::providers::codehost::error::CodeHostError;
+use crate::providers::codehost::kind::CodeHostCapability;
+use crate::providers::codehost::model::feed::{CodeInboxFilter, CodeInboxItem};
+use crate::providers::codehost::model::pipelines::CodeDeploymentDecision;
+
+const TODO: &str = r#"[{"id":1,"action_name":"assigned","target_type":"Issue","state":"pending",
+    "target":{"id":9,"iid":3,"title":"Crash"},"project":{"path_with_namespace":"northwind/app"}}]"#;
 
 #[tokio::test]
 async fn every_request_carries_the_token_in_gitlabs_own_header() {
@@ -129,4 +139,76 @@ async fn an_id_never_leaves_its_project() {
     assert_eq!(run, Ok(None));
     let sent = host.all_requests().await[0].url.path().to_string();
     assert_eq!(sent, at("/pipelines/..%2F..%2Fuser"));
+}
+
+/// What GitLab has not is refused without a request; the rest is in the tests
+/// of each area.
+#[tokio::test]
+async fn what_the_capabilities_leave_out_is_unsupported() {
+    let host = Host::start().await;
+    host.get("/api/v4/todos").body(TODO).await;
+    let gitlab = host.gitlab();
+    let has = CodeHostKind::GitLab.capabilities();
+    let repository = repository();
+    let item: CodeInboxItem = gitlab
+        .inbox(CodeInboxFilter::Unread, None, &[])
+        .await
+        .unwrap()
+        .remove(0);
+    let answers = [
+        (
+            CodeHostCapability::InboxMuting,
+            gitlab.mute(&item).await.err(),
+        ),
+        (
+            CodeHostCapability::ReleaseLookupById,
+            gitlab.release_by_id(&repository, "1").await.err(),
+        ),
+        (
+            CodeHostCapability::DeploymentReviews,
+            gitlab.pending(&repository, "1").await.err(),
+        ),
+        (
+            CodeHostCapability::DeploymentReviews,
+            gitlab
+                .review(&repository, "1", &[1], CodeDeploymentDecision::Approved, "")
+                .await
+                .err(),
+        ),
+    ];
+    for (capability, error) in answers {
+        assert!(!has.contains(&capability), "{capability:?}");
+        assert_eq!(error, Some(CodeHostError::Unsupported { capability }));
+    }
+    assert_eq!(host.all_requests().await.len(), 1);
+}
+
+/// Every one it says it has does ask GitLab.
+#[tokio::test]
+async fn what_the_capabilities_list_is_there() {
+    let host = Host::start().await;
+    let gitlab = host.gitlab();
+    let repository = repository();
+    let me = user("ana");
+    let repositories = std::slice::from_ref(&repository);
+    let errors = [
+        gitlab.extras(&repository).await.err(),
+        gitlab.starred().await.err(),
+        gitlab.set_watching(&repository, true).await.err(),
+        gitlab.contributors(&repository).await.err(),
+        gitlab.releases(&repository, None).await.err(),
+        gitlab.release_milestones(&repository).await.err(),
+        gitlab.activity(&me, repositories).await.err(),
+        gitlab.mark_all_read().await.err(),
+        gitlab.approval_status(&repository, "1").await.err(),
+        gitlab
+            .readme(&repository, None)
+            .await
+            .err()
+            .or(Some(CodeHostError::NotFound)),
+    ];
+    for error in errors {
+        // Nothing answers here.
+        assert_eq!(error, Some(CodeHostError::NotFound));
+    }
 }

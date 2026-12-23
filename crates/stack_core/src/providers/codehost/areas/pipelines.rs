@@ -134,7 +134,7 @@ impl CodeHostPipelines {
 
     /// The runs created since `since_ms`, on any branch: at most 100. One
     /// that started before and is still running is not among them: follow it
-    /// with [`Self::run`].
+    /// with [`Self::run`]. On GitLab, those updated since.
     pub async fn recent_runs(
         &self,
         repository: CodeHostRepository,
@@ -161,7 +161,8 @@ impl CodeHostPipelines {
 
     /// The jobs of the latest attempt of a run, with their steps. While a
     /// GitHub run is live, the jobs of its workflow file that do not exist yet
-    /// come as placeholders. Group them with [`crate::code_run_overview`].
+    /// come as placeholders. A GitLab pipeline lists those it starts elsewhere
+    /// too, without a log. Group them with [`crate::code_run_overview`].
     pub async fn jobs(
         &self,
         repository: CodeHostRepository,
@@ -269,7 +270,8 @@ impl CodeHostPipelines {
             .await
     }
 
-    /// Starts `workflow` at `reference`. A blank input is left to its default.
+    /// Starts `workflow` at `reference`. A blank input is left to its default;
+    /// a GitLab variable is sent as it is, blank too.
     /// Returns the new run, or `None` when it did not show up within a few
     /// seconds: it was still started.
     ///

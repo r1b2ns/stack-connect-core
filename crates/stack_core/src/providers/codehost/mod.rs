@@ -4,7 +4,7 @@
 //! - [`provider`]: the connected account and its handles;
 //! - [`areas`]: what a host does, area by area, as internal traits and the
 //!   exported handles over them;
-//! - [`github`]: the GitHub adapter;
+//! - [`github`], [`gitlab`]: the adapters;
 //! - [`model`]: the records and enums every host maps to;
 //! - [`logic`]: what needs no request (diffs, task lists, version bumps, how a
 //!   run reads), exported as functions;
@@ -16,7 +16,6 @@ mod concurrency;
 pub(crate) mod date;
 pub(crate) mod error;
 pub(crate) mod github;
-#[cfg(test)]
 pub(crate) mod gitlab;
 pub(crate) mod http;
 pub(crate) mod kind;

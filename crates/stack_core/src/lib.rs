@@ -199,7 +199,9 @@ pub use providers::codehost::model::settings::{
     CodeRepositorySettings, CodeSettingChange, CodeSettingFlag, CodeSettingFlagValue,
     CodeSettingsAccess, CodeSettingsPermission, GitHubBranchProtection, GitHubMergeMessage,
     GitHubMergeSettings, GitHubMergeTitle, GitHubPushRestrictions, GitHubSettings,
-    GitHubSquashMessage, GitHubSquashTitle,
+    GitHubSquashMessage, GitHubSquashTitle, GitLabAccessLevel, GitLabBranchAccess, GitLabFeature,
+    GitLabFeatureAccess, GitLabMergeMethod, GitLabProtectedBranch, GitLabSettings,
+    GitLabSquashOption,
 };
 pub use providers::codehost::model::webhooks::{
     code_webhook_events, code_webhook_is_up_to_date, CodeWebhook, CodeWebhookAlert,

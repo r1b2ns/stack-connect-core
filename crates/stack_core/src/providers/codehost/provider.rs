@@ -18,7 +18,9 @@ use super::areas::webhooks::CodeHostWebhooks;
 use super::areas::CodeHostApi;
 use super::error::CodeHostError;
 use super::github::{GitHub, DEFAULT_BASE_URL};
+use super::gitlab::GitLab;
 use super::kind::{CodeHostCapability, CodeHostKind};
+use super::logic::instance_address::{code_instance_address, CodeInstanceAddress};
 use super::model::CodeHostUser;
 use crate::audit::{AuditBinding, AuditTarget};
 use crate::error::StackError;
@@ -27,6 +29,7 @@ use crate::ports::{CredentialStore, DebugLogger};
 /// The credential keys the host's store answers, per account.
 const TOKEN_KEY: &str = "token";
 const BASE_URL_KEY: &str = "baseUrl";
+const INSTANCE_URL_KEY: &str = "instanceUrl";
 
 /// The adapter of `kind` for the account `account_id`.
 ///
@@ -54,7 +57,17 @@ pub(crate) fn connect(
                 .ok_or_else(|| invalid(BASE_URL_KEY))?;
             Ok(Arc::new(GitHub::new(&token, base, debug_logger)?))
         }
-        CodeHostKind::GitLab | CodeHostKind::AzureDevOps => Err(StackError::unsupported(
+        CodeHostKind::GitLab => {
+            let token = secret(TOKEN_KEY).ok_or_else(|| invalid(TOKEN_KEY))?;
+            let typed = secret(INSTANCE_URL_KEY).unwrap_or_default();
+            let instance = match code_instance_address(typed) {
+                CodeInstanceAddress::Valid { url } => api_root(&url),
+                CodeInstanceAddress::Insecure | CodeInstanceAddress::Invalid => None,
+            }
+            .ok_or_else(|| invalid(INSTANCE_URL_KEY))?;
+            Ok(Arc::new(GitLab::new(&token, &instance, debug_logger)?))
+        }
+        CodeHostKind::AzureDevOps => Err(StackError::unsupported(
             "this code host cannot be connected yet",
         )),
     }
@@ -123,7 +136,10 @@ impl CodeHostProvider {
     /// The user the token belongs to. Also how to check that a token works.
     ///
     /// # Errors
-    /// [`CodeHostError::InvalidToken`] when the host does not accept it.
+    /// [`CodeHostError::InvalidToken`] when the host does not accept it,
+    /// [`CodeHostError::InstanceNotFound`] when no GitLab answers at the
+    /// address of the account. A server name that does not resolve is
+    /// [`CodeHostError::Offline`]: with a connection, the address is wrong.
     pub async fn current_user(&self) -> Result<CodeHostUser, CodeHostError> {
         self.audit
             .run("code_host.current_user", self.api.current_user())

@@ -108,7 +108,6 @@ fn alert_event_order(host: CodeHostKind) -> &'static [&'static str] {
 }
 
 /// Every event `host`'s webhook can carry, in the order they are sent.
-#[cfg(test)]
 pub(crate) fn all_events(host: CodeHostKind) -> impl Iterator<Item = &'static str> {
     base_events(host)
         .iter()

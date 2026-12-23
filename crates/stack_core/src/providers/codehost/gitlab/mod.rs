@@ -32,6 +32,7 @@ mod pull_requests;
 mod releases;
 mod repositories;
 mod review_writes;
+mod settings;
 mod webhooks;
 
 /// The path of the API on every server.

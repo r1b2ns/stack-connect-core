@@ -66,7 +66,8 @@ impl CodeHostRepositorySettings {
 
     /// Makes one change. Show it meanwhile with
     /// [`crate::code_settings_applying`], and go back when this fails. Renaming
-    /// a repository changes its path: read it again.
+    /// a repository changes its path: read it again (on GitLab it only changes
+    /// the name shown).
     ///
     /// # Errors
     /// [`CodeHostError::NotApplied`] when the host took the request and kept
@@ -107,7 +108,9 @@ impl CodeHostRepositorySettings {
     }
 
     /// Protects a branch with `rules`, replacing those it had, and returns
-    /// them as the host then has them.
+    /// them as the host then has them. GitLab takes the old ones off first and
+    /// gets them back when it refuses the new ones; after a lost connection,
+    /// read them again.
     ///
     /// # Errors
     /// As [`Self::branch_rules`] and [`Self::apply`].

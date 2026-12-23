@@ -319,7 +319,9 @@ impl CodeHostPullRequests {
     }
 
     /// Sends a review: the verdict, the summary and every line comment at
-    /// once.
+    /// once. On GitLab the drafts the person left on the merge request's page
+    /// are published with them, and asking for changes is a comment: its API
+    /// has no such verdict.
     ///
     /// # Errors
     /// [`CodeHostError::OwnPullRequest`] for a verdict on one's own;

@@ -60,11 +60,13 @@ impl SettingsApi for GitHub {
                 is_on,
             });
         }
-        let CodeHostSettings::GitHub { settings: github } = &mut settings.host_settings;
-        github.protection_needs_paid_plan = matches!(rulesets, Err(CodeHostError::PlanRequired))
-            || matches!(protection, Err(CodeHostError::PlanRequired));
-        github.active_rulesets = rulesets.ok();
-        github.default_branch_protection = protection.ok().flatten();
+        if let CodeHostSettings::GitHub { settings: github } = &mut settings.host_settings {
+            github.protection_needs_paid_plan =
+                matches!(rulesets, Err(CodeHostError::PlanRequired))
+                    || matches!(protection, Err(CodeHostError::PlanRequired));
+            github.active_rulesets = rulesets.ok();
+            github.default_branch_protection = protection.ok().flatten();
+        }
         Ok(settings)
     }
 
@@ -118,7 +120,11 @@ impl SettingsApi for GitHub {
         repository: &CodeHostRepository,
         rules: &CodeBranchRules,
     ) -> Result<CodeBranchRules> {
-        let CodeBranchRules::GitHub { protection } = rules;
+        let CodeBranchRules::GitHub { protection } = rules else {
+            return Err(CodeHostError::invalid_argument(
+                "these rules are of another host",
+            ));
+        };
         let url = self.protection_url(repository, &protection.branch)?;
         let answer = self
             .settings_call(Method::PUT, url, Some(&protection_body(protection)))
@@ -254,6 +260,13 @@ fn patch_fields(change: &CodeSettingChange) -> Result<Value> {
         CodeSettingChange::Flag { flag, is_on } => flag_fields(*flag, *is_on)?,
         CodeSettingChange::Topics { .. } => {
             return Err(CodeHostError::invalid_argument("topics are not a field"))
+        }
+        CodeSettingChange::GitLabAccess { .. }
+        | CodeSettingChange::GitLabMergeMethod { .. }
+        | CodeSettingChange::GitLabSquash { .. } => {
+            return Err(CodeHostError::invalid_argument(
+                "this setting is of another host",
+            ))
         }
     })
 }

@@ -105,6 +105,7 @@ pub struct CodeRepositorySettings {
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum CodeHostSettings {
     GitHub { settings: GitHubSettings },
+    GitLab { settings: GitLabSettings },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -169,10 +170,12 @@ pub fn git_hub_merge_settings_normalized(settings: GitHubMergeSettings) -> GitHu
 }
 
 macro_rules! wire_enum {
-    ($(#[$doc:meta])* $name:ident { $($variant:ident = $wire:literal),+ $(,)? }) => {
+    ($(#[$doc:meta])* $name:ident {
+        $($(#[$variant_doc:meta])* $variant:ident = $wire:literal),+ $(,)?
+    }) => {
         $(#[$doc])*
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
-        pub enum $name { $($variant),+ }
+        pub enum $name { $($(#[$variant_doc])* $variant),+ }
 
         impl $name {
             /// The host's word for it.
@@ -248,10 +251,111 @@ pub struct GitHubPushRestrictions {
     pub apps: Vec<String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitLabSettings {
+    /// Who can use each feature, for those the server has.
+    pub features: Vec<GitLabFeatureAccess>,
+    pub merge_method: GitLabMergeMethod,
+    pub squash_option: GitLabSquashOption,
+    /// `None` when they could not be read (it takes the Maintainer role).
+    pub protected_branches: Option<Vec<GitLabProtectedBranch>>,
+    /// How many approval rules there are; `None` when it could not be read.
+    pub approval_rules: Option<u32>,
+    /// Approval rules are a paid feature this project does not have.
+    pub approvals_need_paid_plan: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct GitLabFeatureAccess {
+    pub feature: GitLabFeature,
+    pub level: GitLabAccessLevel,
+}
+
+/// A feature of a project with an access of its own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum GitLabFeature {
+    Issues,
+    MergeRequests,
+    Wiki,
+    /// CI/CD.
+    Builds,
+    ContainerRegistry,
+    PackageRegistry,
+}
+
+impl GitLabFeature {
+    /// In the order a screen lists them.
+    pub(crate) const ALL: [Self; 6] = [
+        Self::Issues,
+        Self::MergeRequests,
+        Self::Wiki,
+        Self::Builds,
+        Self::ContainerRegistry,
+        Self::PackageRegistry,
+    ];
+
+    /// GitLab's word for it.
+    pub(crate) fn wire(self) -> &'static str {
+        match self {
+            Self::Issues => "issues",
+            Self::MergeRequests => "merge_requests",
+            Self::Wiki => "wiki",
+            Self::Builds => "builds",
+            Self::ContainerRegistry => "container_registry",
+            Self::PackageRegistry => "package_registry",
+        }
+    }
+}
+
+wire_enum!(GitLabAccessLevel {
+    /// Everyone who can see the project.
+    Enabled = "enabled",
+    /// Its members only.
+    Private = "private",
+    Disabled = "disabled",
+});
+wire_enum!(GitLabMergeMethod {
+    Merge = "merge",
+    /// Rebased first, then a merge commit.
+    RebaseMerge = "rebase_merge",
+    FastForward = "ff",
+});
+wire_enum!(GitLabSquashOption {
+    Never = "never",
+    /// Allowed, off by default.
+    DefaultOff = "default_off",
+    /// Encouraged: on by default.
+    DefaultOn = "default_on",
+    Always = "always",
+});
+
+/// The lowest role that may do something to a protected branch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum GitLabBranchAccess {
+    NoOne,
+    Developers,
+    Maintainers,
+    /// The server's administrators: show it, never offer it.
+    Admins,
+}
+
+/// A protected branch. The people, groups and deploy keys allowed besides the
+/// role are not here; saving keeps them.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GitLabProtectedBranch {
+    /// A name or a pattern (`release/*`).
+    pub name: String,
+    pub push_access: GitLabBranchAccess,
+    pub merge_access: GitLabBranchAccess,
+    #[uniffi(default = false)]
+    pub allow_force_push: bool,
+}
+
 /// The rules of one branch, per host. Append only.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum CodeBranchRules {
     GitHub { protection: GitHubBranchProtection },
+    GitLab { branch: GitLabProtectedBranch },
 }
 
 /// One change, saved by itself. Append only.
@@ -288,6 +392,16 @@ pub enum CodeSettingChange {
     GitHubMerge {
         settings: GitHubMergeSettings,
     },
+    GitLabAccess {
+        feature: GitLabFeature,
+        level: GitLabAccessLevel,
+    },
+    GitLabMergeMethod {
+        method: GitLabMergeMethod,
+    },
+    GitLabSquash {
+        option: GitLabSquashOption,
+    },
 }
 
 /// `settings` after `change`, without asking the host: what a screen shows
@@ -313,8 +427,27 @@ pub fn code_settings_applying(
             }
         }
         CodeSettingChange::GitHubMerge { settings: merge } => {
-            let CodeHostSettings::GitHub { settings: github } = &mut settings.host_settings;
-            github.merge = merge;
+            if let CodeHostSettings::GitHub { settings: github } = &mut settings.host_settings {
+                github.merge = merge;
+            }
+        }
+        CodeSettingChange::GitLabAccess { feature, level } => {
+            if let CodeHostSettings::GitLab { settings: gitlab } = &mut settings.host_settings {
+                match gitlab.features.iter_mut().find(|it| it.feature == feature) {
+                    Some(access) => access.level = level,
+                    None => gitlab.features.push(GitLabFeatureAccess { feature, level }),
+                }
+            }
+        }
+        CodeSettingChange::GitLabMergeMethod { method } => {
+            if let CodeHostSettings::GitLab { settings: gitlab } = &mut settings.host_settings {
+                gitlab.merge_method = method;
+            }
+        }
+        CodeSettingChange::GitLabSquash { option } => {
+            if let CodeHostSettings::GitLab { settings: gitlab } = &mut settings.host_settings {
+                gitlab.squash_option = option;
+            }
         }
     }
     settings
@@ -374,8 +507,52 @@ mod tests {
                 settings: merge.clone(),
             },
         );
-        let CodeHostSettings::GitHub { settings: github } = changed.host_settings;
+        let CodeHostSettings::GitHub { settings: github } = changed.host_settings else {
+            panic!("the host changed");
+        };
         assert_eq!(github.merge, merge);
+    }
+
+    #[test]
+    fn a_gitlab_change_replaces_only_its_value() {
+        let access = |feature, level| GitLabFeatureAccess { feature, level };
+        let before = GitLabSettings {
+            features: vec![
+                access(GitLabFeature::Issues, GitLabAccessLevel::Enabled),
+                access(GitLabFeature::Wiki, GitLabAccessLevel::Enabled),
+            ],
+            merge_method: GitLabMergeMethod::Merge,
+            squash_option: GitLabSquashOption::DefaultOff,
+            protected_branches: None,
+            approval_rules: None,
+            approvals_need_paid_plan: false,
+        };
+        let on = |settings: &GitLabSettings, change| {
+            let before = CodeRepositorySettings {
+                host_settings: CodeHostSettings::GitLab {
+                    settings: settings.clone(),
+                },
+                ..self::settings()
+            };
+            match code_settings_applying(before, change).host_settings {
+                CodeHostSettings::GitLab { settings } => settings,
+                other => panic!("the host changed: {other:?}"),
+            }
+        };
+        let (feature, level) = (GitLabFeature::Wiki, GitLabAccessLevel::Private);
+        let after = on(&before, CodeSettingChange::GitLabAccess { feature, level });
+        assert_eq!(after.features[0], before.features[0]);
+        assert_eq!(after.features[1], access(feature, level));
+        let method = GitLabMergeMethod::FastForward;
+        let after = on(&after, CodeSettingChange::GitLabMergeMethod { method });
+        assert_eq!(after.merge_method, method);
+        let option = GitLabSquashOption::Always;
+        let after = on(&after, CodeSettingChange::GitLabSquash { option });
+        assert_eq!(after.squash_option, option);
+        // One of another host changes nothing.
+        let unchanged =
+            code_settings_applying(settings(), CodeSettingChange::GitLabSquash { option });
+        assert_eq!(unchanged, settings());
     }
 
     #[test]
@@ -407,5 +584,9 @@ mod tests {
             Some(GitHubSquashTitle::PullRequestTitle)
         );
         assert_eq!(GitHubMergeMessage::from_wire("NEW"), None);
+        assert_eq!(
+            GitLabSquashOption::from_wire(GitLabSquashOption::DefaultOn.wire()),
+            Some(GitLabSquashOption::DefaultOn)
+        );
     }
 }

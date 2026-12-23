@@ -28,7 +28,9 @@ fn wire(admin: bool) -> String {
 }
 
 fn github_settings(settings: &CodeRepositorySettings) -> &GitHubSettings {
-    let CodeHostSettings::GitHub { settings } = &settings.host_settings;
+    let CodeHostSettings::GitHub { settings } = &settings.host_settings else {
+        panic!("another host's settings");
+    };
     settings
 }
 
@@ -310,7 +312,9 @@ async fn saved_rules_send_every_key_github_requires() {
         protection: protection("release/1"),
     };
     let saved = host.github().save_branch_rules(&repository(), &rules).await;
-    let CodeBranchRules::GitHub { protection } = saved.unwrap();
+    let CodeBranchRules::GitHub { protection } = saved.unwrap() else {
+        panic!("another host's rules");
+    };
     assert_eq!(
         (protection.branch.as_str(), protection.required_approvals),
         ("release/1", 6)

@@ -27,8 +27,10 @@ const PAGE_SIZE: &str = "30";
 /// Known projects whose notification level is read, one call each.
 const WATCHED_LOOKUPS: usize = 30;
 
-/// GitLab's role of who may write.
-const DEVELOPER: i64 = 30;
+/// GitLab's role levels.
+pub(super) const DEVELOPER: i64 = 30;
+pub(super) const MAINTAINER: i64 = 40;
+pub(super) const OWNER: i64 = 50;
 
 #[async_trait::async_trait]
 impl RepositoriesApi for GitLab {

@@ -8,12 +8,14 @@ use std::sync::Mutex;
 use std::collections::HashMap;
 
 use stack_core::{
-    available_services, code_host_capabilities, connect, connect_code_host, connect_firebase,
-    connect_firebase_with_access_token, connect_google_pubsub, connect_with_access_token,
-    connect_with_apple_session, credential_schema, remote_config_diff, remote_config_snapshot,
-    set_core_logger, AccessTokenProvider, AppleIdSignIn, Capability, CodeHostCapability,
-    CodeHostKind, CoreLogger, CredentialStore, GoogleApiError, LogLevel, Provider,
-    RemoteConfigVersionInfo, ServiceKind, SessionStore, StackError,
+    available_services, code_host_capabilities, code_instance_address, connect, connect_code_host,
+    connect_firebase, connect_firebase_with_access_token, connect_google_pubsub,
+    connect_with_access_token, connect_with_apple_session, credential_schema, remote_config_diff,
+    remote_config_snapshot, set_core_logger, AccessTokenProvider, AppleIdSignIn, Capability,
+    CodeDeploymentApprovalRequest, CodeDeploymentDecision, CodeHostCapability, CodeHostError,
+    CodeHostKind, CodeHostRepository, CodeInstanceAddress, CodeRepositoryVisibility, CoreLogger,
+    CredentialStore, GoogleApiError, LogLevel, Provider, RemoteConfigVersionInfo, ServiceKind,
+    SessionStore, StackError,
 };
 
 #[test]
@@ -559,12 +561,69 @@ fn an_unusable_code_host_account_is_refused_at_connect() {
             "{secrets:?}"
         );
     }
-    let gitlab = connect_code_host(
-        CodeHostKind::GitLab,
+    let azure = connect_code_host(
+        CodeHostKind::AzureDevOps,
         "acct-1".into(),
-        MapStore::new(&[("token", "glpat-smoke")]),
+        MapStore::new(&[("token", "smoke")]),
         None,
         None,
     );
-    assert!(matches!(gitlab, Err(StackError::Unsupported { .. })));
+    assert!(matches!(azure, Err(StackError::Unsupported { .. })));
+}
+
+#[tokio::test]
+async fn a_gitlab_account_connects_to_the_address_people_type() {
+    let connect = |address: &str| {
+        connect_code_host(
+            CodeHostKind::GitLab,
+            "acct-1".into(),
+            MapStore::new(&[("token", "glpat-smoke"), ("instanceUrl", address)]),
+            None,
+            None,
+        )
+    };
+    let typed = " git.example.com/api/v4/ ";
+    assert_eq!(
+        code_instance_address(typed.into()),
+        CodeInstanceAddress::Valid {
+            url: "https://git.example.com".into()
+        }
+    );
+    assert_eq!(
+        code_instance_address("http://git.example.com".into()),
+        CodeInstanceAddress::Insecure
+    );
+    assert!(matches!(
+        connect("http://git.example.com"),
+        Err(StackError::InvalidCredentials { .. })
+    ));
+    let host = connect(typed).unwrap();
+    assert_eq!(host.host(), CodeHostKind::GitLab);
+    assert!(host.supports(CodeHostCapability::DeploymentApprovals));
+    assert!(!host.supports(CodeHostCapability::MergeBypass));
+
+    // Refused before anything is sent.
+    let repository = CodeHostRepository {
+        host: CodeHostKind::GitLab,
+        external_id: "42".into(),
+        full_path: "northwind/mobile/app".into(),
+        name: "app".into(),
+        default_branch: Some("main".into()),
+        web_url: None,
+        visibility: CodeRepositoryVisibility::Private,
+        last_activity_at_ms: None,
+        summary: None,
+    };
+    let decision = CodeDeploymentApprovalRequest {
+        decision: CodeDeploymentDecision::Approved,
+        deployment_id: None,
+        job_id: None,
+        run_id: None,
+        comment: None,
+    };
+    let refused = host.deployments().decide(repository, decision).await;
+    assert!(matches!(
+        refused,
+        Err(CodeHostError::InvalidArgument { .. })
+    ));
 }

@@ -66,11 +66,39 @@ fn an_enterprise_server_is_https_and_nothing_else() {
 }
 
 #[test]
-fn the_other_hosts_are_not_connected_yet() {
-    for kind in [CodeHostKind::GitLab, CodeHostKind::AzureDevOps] {
-        let result = connected(kind, &[("token", "x")]);
-        assert!(matches!(result, Err(StackError::Unsupported { .. })));
+fn a_gitlab_account_is_on_gitlab_com_or_at_its_address() {
+    for (address, expected) in [
+        (None, true),
+        (Some(" "), true),
+        (Some("git.example.com/gitlab/"), true),
+        (Some("https://git.example.com:8443/api/v4"), true),
+        (Some("http://git.example.com"), false),
+        (Some("https://user:pass@git.example.com"), false),
+        (Some("https://git.example.com/?x=1"), false),
+    ] {
+        let mut secrets = vec![("token", " glpat-x\n")];
+        secrets.extend(address.map(|address| ("instanceUrl", address)));
+        let result = connected(CodeHostKind::GitLab, &secrets);
+        assert_eq!(result.is_ok(), expected, "{address:?}");
+        if let Err(error) = result {
+            assert!(matches!(error, StackError::InvalidCredentials { .. }));
+            assert!(!error.to_string().contains("example.com"), "{error}");
+        }
     }
+    let without_a_token = connected(
+        CodeHostKind::GitLab,
+        &[("instanceUrl", "https://git.example.com")],
+    );
+    assert!(matches!(
+        without_a_token,
+        Err(StackError::InvalidCredentials { .. })
+    ));
+}
+
+#[test]
+fn azure_devops_is_not_connected_yet() {
+    let result = connected(CodeHostKind::AzureDevOps, &[("token", "x")]);
+    assert!(matches!(result, Err(StackError::Unsupported { .. })));
 }
 
 #[test]
@@ -110,6 +138,42 @@ async fn an_audited_call_names_itself_and_hides_the_token() {
         NetworkAuditCredentialKind::GoogleAccessToken
     );
     assert!(!format!("{entry:?}").contains(TOKEN));
+}
+
+#[tokio::test]
+async fn an_audited_gitlab_call_hides_the_token_and_the_webhooks_secret() {
+    use crate::providers::codehost::gitlab::test_support as gitlab;
+    let host = Host::start().await;
+    host.post(&gitlab::at("/hooks"))
+        .status(201)
+        .body(r#"{"id":1,"url":"https://push.example.com"}"#)
+        .await;
+    let sink = RecordingSink::new(true);
+    let target = sink
+        .target(Some("acct-1"), NetworkAuditProvider::Other)
+        .redacting_code_host_credentials();
+    let api = Arc::new(host.gitlab());
+    let provider = CodeHostProvider::new(CodeHostKind::GitLab, api, Some(target));
+    let config = CodeWebhookConfig {
+        url: "https://push.example.com".into(),
+        secret: "whsec-private".into(),
+        events: vec!["job_events".into()],
+    };
+    provider
+        .webhooks()
+        .create(gitlab::repository(), config)
+        .await
+        .unwrap();
+    let entries = sink.entries();
+    assert_eq!(
+        entries[0].credential_kind,
+        NetworkAuditCredentialKind::GoogleAccessToken
+    );
+    let all = format!("{entries:?}");
+    assert!(all.contains("push.example.com"));
+    for secret in [gitlab::TOKEN, "whsec-private"] {
+        assert!(!all.contains(secret), "{all}");
+    }
 }
 
 #[tokio::test]

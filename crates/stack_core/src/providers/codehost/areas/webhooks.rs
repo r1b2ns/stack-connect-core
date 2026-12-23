@@ -154,7 +154,8 @@ async fn remove_by_url(
 /// [`crate::CodeHostProvider::webhooks`]. Managing them takes the admin role
 /// and, on GitHub, `admin:repo_hook` (classic token) or "Webhooks: Read and
 /// write" (fine-grained). Without either GitHub answers
-/// [`CodeHostError::NotFound`].
+/// [`CodeHostError::NotFound`]. On GitLab it takes the `api` scope and the
+/// Maintainer role, else [`CodeHostError::MissingScope`].
 ///
 /// The events to ask for are in [`crate::code_webhook_events`].
 #[derive(uniffi::Object)]
