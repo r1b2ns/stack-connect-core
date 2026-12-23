@@ -2,7 +2,7 @@
 //! markers and group lines removed.
 
 /// Lines an excerpt keeps.
-const LINES: usize = 20;
+pub(crate) const LINES: usize = 20;
 /// Longer lines are cut (minified output, an encoded file).
 const MAX_LINE_CHARS: usize = 400;
 

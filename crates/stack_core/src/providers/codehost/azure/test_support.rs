@@ -5,6 +5,7 @@ use crate::providers::codehost::kind::CodeHostKind;
 use crate::providers::codehost::model::history::{CodeRef, CodeRefKind};
 use crate::providers::codehost::model::repository::testing;
 use crate::providers::codehost::model::repository::CodeHostRepository;
+use crate::providers::codehost::model::CodeHostUser;
 pub(crate) use crate::providers::codehost::test_support::*;
 
 pub(crate) const TOKEN: &str = "azure-test-token";
@@ -73,5 +74,12 @@ pub(crate) fn tag(name: &str) -> CodeRef {
     CodeRef {
         name: name.into(),
         kind: CodeRefKind::Tag,
+    }
+}
+
+pub(crate) fn ana() -> CodeHostUser {
+    CodeHostUser {
+        id: Some(ANA.to_uppercase()),
+        ..user("northwind")
     }
 }

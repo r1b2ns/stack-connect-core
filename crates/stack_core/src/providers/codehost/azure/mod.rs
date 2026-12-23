@@ -27,9 +27,12 @@ use super::model::{non_blank, web_url};
 use crate::error::StackError;
 use crate::ports::DebugLogger;
 
+mod builds;
 mod contents;
 mod history;
+mod pipelines;
 mod repositories;
+mod timeline;
 
 /// Every organization is under it.
 pub(crate) const SITE: &str = "https://dev.azure.com";
@@ -312,6 +315,21 @@ impl Identity {
 
 fn name_of(identity: Option<Identity>) -> Option<String> {
     identity.and_then(Identity::name)
+}
+
+/// `_links` of a build or a definition.
+#[derive(Deserialize)]
+struct LinksWire {
+    web: Option<LinkWire>,
+}
+
+#[derive(Deserialize)]
+struct LinkWire {
+    href: Option<String>,
+}
+
+fn web_link(links: Option<LinksWire>) -> Option<String> {
+    web_url(links?.web?.href.as_deref())
 }
 
 #[cfg(test)]
