@@ -351,8 +351,51 @@ class SmokeTest {
             connectCodeHost(CodeHostKind.GIT_HUB, "gh-1", MapCredentialStore(emptyMap()), debugLogger = null)
         }
         assertFailsWith<StackException.Unsupported> {
-            connectCodeHost(CodeHostKind.GIT_LAB, "gl-1", codeHostStore(), debugLogger = null)
+            connectCodeHost(CodeHostKind.AZURE_DEV_OPS, "az-1", codeHostStore(), debugLogger = null)
         }
+    }
+
+    @Test
+    fun `a GitLab account connects to the address people type`() = runBlocking {
+        val typed = "git.example.com/gitlab/"
+        assertEquals(CodeInstanceAddress.Valid("https://git.example.com/gitlab"), codeInstanceAddress(typed))
+        assertEquals(CodeInstanceAddress.Insecure, codeInstanceAddress("http://git.example.com"))
+        fun store(address: String) = MapCredentialStore(mapOf("token" to "glpat-smoke", "instanceUrl" to address))
+        assertFailsWith<StackException.InvalidCredentials> {
+            connectCodeHost(CodeHostKind.GIT_LAB, "gl-1", store("http://git.example.com"), debugLogger = null)
+        }
+        connectCodeHost(CodeHostKind.GIT_LAB, "gl-1", store(typed), debugLogger = null).use { host ->
+            assertTrue(host.supports(CodeHostCapability.DEPLOYMENT_APPROVALS))
+            val repository = codeRepository("northwind/mobile/app").copy(host = CodeHostKind.GIT_LAB)
+            // Refused before anything is sent.
+            assertFailsWith<CodeHostException.InvalidArgument> {
+                host.deployments().use {
+                    it.decide(repository, CodeDeploymentApprovalRequest(CodeDeploymentDecision.APPROVED))
+                }
+            }
+            assertFailsWith<CodeHostException.Unsupported> {
+                host.releases().use { it.byId(repository, "1") }
+            }
+        }
+        Unit
+    }
+
+    @Test
+    fun `a GitLab setting shows before it is saved`() {
+        val gitLab = GitLabSettings(
+            features = listOf(GitLabFeatureAccess(GitLabFeature.WIKI, GitLabAccessLevel.ENABLED)),
+            mergeMethod = GitLabMergeMethod.MERGE, squashOption = GitLabSquashOption.DEFAULT_OFF,
+            protectedBranches = null, approvalRules = null, approvalsNeedPaidPlan = true,
+        )
+        val settings = CodeRepositorySettings(
+            name = "App", description = "", homepage = null, topics = emptyList(), defaultBranch = "main",
+            visibility = CodeRepositoryVisibility.PRIVATE, isArchived = false, roleName = "Maintainer",
+            access = CodeSettingsAccess.CAN_EDIT, deniedPermissions = emptyList(), canArchive = false,
+            flags = emptyList(), hostSettings = CodeHostSettings.GitLab(gitLab),
+        )
+        val change = CodeSettingChange.GitLabAccess(GitLabFeature.WIKI, GitLabAccessLevel.PRIVATE)
+        val shown = codeSettingsApplying(settings, change).hostSettings as CodeHostSettings.GitLab
+        assertEquals(GitLabAccessLevel.PRIVATE, shown.settings.features.single().level)
     }
 
     @Test

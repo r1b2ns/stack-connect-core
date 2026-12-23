@@ -242,5 +242,23 @@ do {
 } catch {
     fail("unexpected error: \(error)")
 }
+do {
+    guard codeInstanceAddress(input: "") == .valid(url: "https://gitlab.com"),
+        codeInstanceAddress(input: "http://git.example.com") == .insecure
+    else {
+        fail("a GitLab address is not tidied up")
+    }
+    let host = try connectCodeHost(
+        host: .gitLab, accountId: "gl-1", store: CodeHostStore(), debugLogger: nil)
+    guard host.supports(capability: .deploymentApprovals), !host.supports(capability: .mergeBypass) else {
+        fail("GitLab does not say what it can do")
+    }
+    _ = try await host.repositories().find(fullPath: "app")
+    fail("expected a path without a namespace to be refused")
+} catch CodeHostError.NotFound {
+    print("ok: a GitLab project without a namespace -> CodeHostError.NotFound without a request")
+} catch {
+    fail("unexpected error: \(error)")
+}
 
 print("SMOKE PASSED")
