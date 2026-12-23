@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue, ACCEPT, AUTHORIZATION};
 use reqwest::Url;
+use serde::de::DeserializeOwned;
 use serde::Deserialize;
+use serde_json::Value;
 
 use super::error::Result;
 use super::http::{segments, Answer, CodeHostHttp};
@@ -19,7 +21,9 @@ use workflow_jobs::WorkflowJobsCache;
 mod contents;
 mod deployments;
 mod history;
+mod merge;
 mod pipelines;
+mod pull_requests;
 mod releases;
 mod repositories;
 mod workflow_jobs;
@@ -28,6 +32,8 @@ mod workflow_jobs;
 pub(crate) const DEFAULT_BASE_URL: &str = "https://api.github.com";
 const ACCEPT_JSON: &str = "application/vnd.github+json";
 const API_VERSION: &str = "2022-11-28";
+/// The path of the REST API on a GitHub Enterprise Server.
+const ENTERPRISE_API_PATH: &str = "/api/v3";
 
 /// The largest page GitHub gives.
 const FULL_PAGE: &str = "100";
@@ -38,6 +44,8 @@ const FULL_PAGE: &str = "100";
 struct Delays {
     /// Before each look for a dispatched run whose id GitHub did not return.
     dispatch: Vec<Duration>,
+    /// Before each read of an asynchronous merge: 30 seconds in all.
+    merge: Vec<Duration>,
 }
 
 impl Default for Delays {
@@ -45,6 +53,7 @@ impl Default for Delays {
         let seconds = |values: &[u64]| values.iter().copied().map(Duration::from_secs).collect();
         Self {
             dispatch: seconds(&[1, 2, 3]),
+            merge: seconds(&[1, 1, 2, 2, 3, 3, 3, 4, 4, 4, 4]),
         }
     }
 }
@@ -121,6 +130,15 @@ fn next_cursor(answer: &Answer, page: u32) -> Option<String> {
 fn page_url(web_url: Option<&str>, path: &str) -> Option<String> {
     super::model::web_url(web_url)
         .map(|base| format!("{}/{}", base.trim_end_matches('/'), segments(path)))
+}
+
+/// The items of `values` that read as `T`: one with a missing field does not
+/// cost the others.
+fn lossy<T: DeserializeOwned>(values: Vec<Value>) -> Vec<T> {
+    values
+        .into_iter()
+        .filter_map(|value| serde_json::from_value(value).ok())
+        .collect()
 }
 
 /// A person, a team or an app, by login.

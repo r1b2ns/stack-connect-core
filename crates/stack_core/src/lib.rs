@@ -116,6 +116,7 @@ pub use providers::codehost::areas::contents::CodeHostContents;
 pub use providers::codehost::areas::deployments::CodeHostDeployments;
 pub use providers::codehost::areas::history::CodeHostHistory;
 pub use providers::codehost::areas::pipelines::CodeHostPipelines;
+pub use providers::codehost::areas::pull_requests::CodeHostPullRequests;
 pub use providers::codehost::areas::releases::CodeHostReleases;
 pub use providers::codehost::areas::repositories::CodeHostRepositories;
 pub use providers::codehost::error::{code_host_error_is_account_wide, CodeHostError};
@@ -150,6 +151,15 @@ pub use providers::codehost::model::pipelines::{
     CodePipelineJobHold, CodePipelineRun, CodePipelineRunPage, CodePipelineStatus,
     CodePipelineStep, CodePipelineTrigger, CodeRunFilter, CodeRunStatusFilter, CodeWorkflow,
     CodeWorkflowInput, CodeWorkflowInputKind, CodeWorkflowInputValue,
+};
+pub use providers::codehost::model::pull_requests::{
+    code_merge_bypass_is_offered, code_merge_method_takes_message,
+    code_pull_request_awaits_review_from, code_review_line_position, code_review_position_matches,
+    CodeComment, CodeMergeBlock, CodeMergeMethod, CodeMergeOptions, CodeMergeability,
+    CodePullRequest, CodePullRequestClosure, CodePullRequestCount, CodePullRequestDetail,
+    CodePullRequestState, CodeReviewComment, CodeReviewDraftComment, CodeReviewLinePosition,
+    CodeReviewLineSide, CodeReviewSubmission, CodeReviewSubmissionVerdict, CodeReviewSummary,
+    CodeReviewThread, CodeReviewThreadKind, CodeReviewVerdict, CodeReviewer,
 };
 pub use providers::codehost::model::releases::{
     CodeRelease, CodeReleaseAsset, CodeReleaseDraft, CodeReleaseLink, CodeReleaseLinkKind,

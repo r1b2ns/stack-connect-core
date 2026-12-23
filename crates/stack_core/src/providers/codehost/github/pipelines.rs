@@ -339,6 +339,19 @@ impl GitHub {
         })
     }
 
+    /// The runs of the commit at `sha`, the first page.
+    pub(super) async fn runs_of_commit(
+        &self,
+        repository: &CodeHostRepository,
+        sha: &str,
+    ) -> Result<Vec<CodePipelineRun>> {
+        let filter = CodeRunFilter {
+            commit_sha: Some(sha.to_string()),
+            ..CodeRunFilter::default()
+        };
+        Ok(self.runs(repository, &filter, None).await?.items)
+    }
+
     async fn run_action(
         &self,
         repository: &CodeHostRepository,

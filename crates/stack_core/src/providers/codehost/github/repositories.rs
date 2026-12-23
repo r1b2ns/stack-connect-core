@@ -283,6 +283,17 @@ impl GitHub {
         let repositories: Vec<DiscoveredWire> = self.http.get_all(url, LIST_PAGES).await?;
         Ok(repositories.into_iter().map(Into::into).collect())
     }
+
+    /// `viewer`, else the token's user when it can be read.
+    pub(super) async fn viewer_or_current(
+        &self,
+        viewer: Option<&CodeHostUser>,
+    ) -> Option<CodeHostUser> {
+        match viewer {
+            Some(viewer) => Some(viewer.clone()),
+            None => self.current_user().await.ok(),
+        }
+    }
 }
 
 fn write_access(

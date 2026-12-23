@@ -8,6 +8,7 @@ use super::areas::contents::CodeHostContents;
 use super::areas::deployments::CodeHostDeployments;
 use super::areas::history::CodeHostHistory;
 use super::areas::pipelines::CodeHostPipelines;
+use super::areas::pull_requests::CodeHostPullRequests;
 use super::areas::releases::CodeHostReleases;
 use super::areas::repositories::CodeHostRepositories;
 use super::areas::CodeHostApi;
@@ -148,6 +149,11 @@ impl CodeHostProvider {
     /// Deployments that wait for an approval.
     pub fn deployments(&self) -> Arc<CodeHostDeployments> {
         CodeHostDeployments::new(self.api.clone(), self.audit())
+    }
+
+    /// Pull requests, reviews and merging.
+    pub fn pull_requests(&self) -> Arc<CodeHostPullRequests> {
+        CodeHostPullRequests::new(self.api.clone(), self.audit())
     }
 
     /// Releases.

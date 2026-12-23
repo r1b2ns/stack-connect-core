@@ -183,6 +183,10 @@ impl CodeHostHttp {
         self.clock = clock;
     }
 
+    pub(crate) fn base(&self) -> &Url {
+        &self.base
+    }
+
     pub(crate) fn now_ms(&self) -> i64 {
         (self.clock)()
     }

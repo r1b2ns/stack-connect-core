@@ -12,6 +12,7 @@ pub(crate) mod contents;
 pub(crate) mod deployments;
 pub(crate) mod history;
 pub(crate) mod pipelines;
+pub(crate) mod pull_requests;
 pub(crate) mod releases;
 pub(crate) mod repositories;
 
@@ -22,6 +23,7 @@ pub(crate) trait CodeHostApi:
     + contents::ContentsApi
     + pipelines::PipelinesApi
     + deployments::DeploymentsApi
+    + pull_requests::PullRequestsApi
     + releases::ReleasesApi
 {
 }
@@ -32,6 +34,7 @@ impl<T> CodeHostApi for T where
         + contents::ContentsApi
         + pipelines::PipelinesApi
         + deployments::DeploymentsApi
+        + pull_requests::PullRequestsApi
         + releases::ReleasesApi
 {
 }

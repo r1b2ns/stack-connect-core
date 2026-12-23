@@ -39,6 +39,7 @@ impl Host {
         let base = format!("{}{path}", self.uri()).parse().unwrap();
         let mut github = GitHub::new(TOKEN, base, None).unwrap();
         github.delays.dispatch = vec![Duration::ZERO; 2];
+        github.delays.merge = vec![Duration::ZERO; 3];
         github
     }
 
